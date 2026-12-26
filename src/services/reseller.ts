@@ -3,7 +3,7 @@ import { z } from 'zod';
 import type { Config } from '../config.js';
 import type { Logger } from '../util/logger.js';
 
-// Reseller API: https://api-geminipro.ignorelist.com/api/reseller/docs.txt
+// Reseller API: https://api.renqis.online/api/reseller/docs
 // Money arrives as decimal strings ("1.20"); we keep it as integer cents.
 
 const API_ERROR_CODES = [
@@ -266,8 +266,8 @@ export class ResellerClient {
     return toOrder(order);
   }
 
-  async getAvailability(reservedUnits: number): Promise<Availability> {
-    const [balance, product] = await Promise.all([this.getBalance(), this.getProduct(this.productId)]);
+  async getAvailability(reservedUnits: number, productId = this.productId): Promise<Availability> {
+    const [balance, product] = await Promise.all([this.getBalance(), this.getProduct(productId)]);
     return computeAvailability({
       balanceCents: balance.balanceCents,
       priceCents: product.priceCents,

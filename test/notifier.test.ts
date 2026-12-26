@@ -62,12 +62,12 @@ describe('notifier', () => {
     const email = requests.find((r) => r.url === 'https://api.resend.com/emails');
     expect(JSON.parse(email?.body ?? '{}')).toMatchObject({
       to: ['hello@samkiel.dev'],
-      subject: '[geminipro] paid order not fulfilled',
+      subject: '[samkiel subs] paid order not fulfilled',
       text: 'Order GP-1042 failed.',
     });
     expect(email?.headers.Authorization).toBe('Bearer re_test');
     const push = requests.find((r) => r.url === 'https://ntfy.sh/geminipro-test');
-    expect(push?.headers).toMatchObject({ Priority: '5', Title: 'geminipro: paid order not fulfilled' });
+    expect(push?.headers).toMatchObject({ Priority: '5', Title: 'samkiel subs: paid order not fulfilled' });
     expect(tg.sent.map((m) => [m.chatId, m.text])).toEqual([
       [1, '🚨 paid order not fulfilled\nOrder GP-1042 failed.'],
       [2, '🚨 paid order not fulfilled\nOrder GP-1042 failed.'],

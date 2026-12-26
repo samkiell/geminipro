@@ -86,12 +86,12 @@ describe('fulfil', () => {
     expect(message).toMatchObject({ chatId: 42, html: true, messageEffectId: '5046509860389126442' });
     expect(message?.text).toBe(
       [
-        `🎉 order ${order.orderNo} delivered`,
+        `🎉 order ${order.orderNo} delivered · Gemini Pro 18 months`,
         '🔑 tap to copy:',
         `<code>${item?.activationLink}</code>`,
-        "paste it in the browser where you're signed in to the google account you want it on, then activate.",
-        '⚠️ expires soon. no refund if it expires before you activate it.',
-        "once it's activated, tap ✅ below and i'll close it here.",
+        "save this delivery now. do not share it.",
+        '⚠️ activate right away.',
+        "once saved, tap ✅ below and i'll close it here.",
       ].join('\n'),
     );
     expect(tg.buttons(message?.id).map((b) => b.text)).toEqual(["\u2705 i've activated it", 'need help', 'invite & earn \ud83c\udf81']);
@@ -116,7 +116,7 @@ describe('fulfil', () => {
     expect(linksIn(first)).toEqual([items[0]?.activationLink, items[2]?.activationLink]);
     expect(first).toContain(`🔑 link 1 of 3, tap to copy:\n<code>${items[0]?.activationLink}</code>`);
     expect(first).toContain(`🔑 link 3 of 3, tap to copy:\n<code>${items[2]?.activationLink}</code>`);
-    expect(first).toContain("the other link is being sorted, we'll send it here.");
+    expect(first).toContain("the other delivery is being sorted, we'll send it here.");
 
     mock.clearFailures();
     expect(await fulfil(deps(), id)).toBe('delivered');

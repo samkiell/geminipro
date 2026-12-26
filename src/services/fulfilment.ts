@@ -65,7 +65,7 @@ export async function fulfil(deps: FulfilmentDeps, orderId: string): Promise<Ful
   for (const item of await loadItems(db, orderId)) {
     if (item.status === 'completed' || item.idx >= order.quantity) continue;
     await renewLease(db, orderId);
-    const result = await buyItem(deps, item, log);
+    const result = await buyItem(deps, item, log, order.supplierProductId ?? deps.productId);
     if (result !== 'completed') failures.push(`link ${item.idx + 1}: ${result}`);
     if (AUTH_FAILED.has(result)) break;
   }
@@ -85,6 +85,8 @@ export async function fulfil(deps: FulfilmentDeps, orderId: string): Promise<Ful
       mode: deliveredBefore === 0 ? 'first' : 'more',
       remaining,
       facts: deps.facts,
+      productLabel: order.productLabel,
+      productKey: order.productKey,
       isReward: isReward(order),
     });
     if (deliveredBefore === 0 && deps.confettiEffectId && parts[0]) {
@@ -158,7 +160,7 @@ function loadItems(db: Db, orderId: string): Promise<OrderItem[]> {
 }
 
 /** Buys one link. Returns 'completed' or the reason it is still missing. */
-async function buyItem(deps: FulfilmentDeps, item: OrderItem, log: Logger): Promise<string> {
+async function buyItem(deps: FulfilmentDeps, item: OrderItem, log: Logger, productId: number): Promise<string> {
   const { db } = deps;
   const delays = deps.itemRetryDelaysMs ?? [2_000, 5_000];
 
@@ -168,7 +170,7 @@ async function buyItem(deps: FulfilmentDeps, item: OrderItem, log: Logger): Prom
       .set({ attempts: sql`${orderItems.attempts} + 1` })
       .where(eq(orderItems.id, item.id));
     try {
-      const bought = await deps.reseller.createOrder(deps.productId, item.idempotencyKey);
+      const bought = await deps.reseller.createOrder(productId, item.idempotencyKey);
       await db
         .update(orderItems)
         .set({ status: 'completed', activationLink: bought.value, resellerOrderCode: bought.orderCode, error: null })

@@ -1,5 +1,6 @@
 import { HELP_HUB_TEXT, HELP_TOPICS, helpPage, type HelpContext, type HelpPage } from '../content/help.js';
 import type { Order } from '../db/schema.js';
+import type { CatalogueProduct } from '../catalogue.js';
 import { escapeHtml, packBlocks, type Button, type Keyboard, type OutMessage } from './telegram.js';
 
 // Pure renderers: data in, message out. Every buyer facing text in the bot's own voice lives here
@@ -32,9 +33,10 @@ export const watDateTime = (d: Date) => `${watDate(d)}, ${watTime(d)} wat`;
 // that the order belongs to whoever tapped.
 export const cb = {
   noop: 'n',
-  buy: (quantity: number) => `b:${quantity}`,
+  buy: (product: string | number = 'muse-30b') => `b:${product}`,
+  catalogue: 'cat',
   qty: (orderId: string, quantity: number) => `q:${orderId}:${quantity}`,
-  draftQty: (quantity: number) => `dq:${quantity}`,
+  draftQty: (product: string | number) => `dq:${product}`,
   // Buyer taps [continue] on the draft card to create the real order and checkout.
   continuePay: (orderId?: string) => (orderId ? `cp:${orderId}` : 'cp'),
   cancel: (orderId: string) => `x:${orderId}`,
@@ -45,7 +47,7 @@ export const cb = {
   help: (page: HelpPage | 'hub') => `hp:${page}`,
   activated: (orderId: string) => `a:y:${orderId}`,
   activationHelp: (orderId: string) => `a:h:${orderId}`,
-  price: (quantity: number) => `pr:${quantity}`,
+  price: (product: string | number = 'muse-30b') => `pr:${product}`,
   proof: 'pf',
   invite: 'inv',
   // Same, but edits the tapped message (help hub) instead of sending a new one.
@@ -92,27 +94,34 @@ export function startMessage(
 ): OutMessage {
   const greeting = returning && firstName
     ? `welcome back ${firstName.toLowerCase()} 👋`
-    : 'hey 👋 get google ai pro for 18 months, delivered right here after payment.';
+    : 'hey 👋 welcome to samkiel subs. Muse tokens, delivered right here after payment.';
   return {
     text: [
       greeting,
-      `${naira(facts.unitPriceNgn)} per link + fee.`,
+      '1B ₦800 · 2B ₦1,500 · 10B ₦3,000 · 30-31B ₦5,000 + fee.',
       `🔥 ${offerText}`,
     ].join('\n'),
     keyboard: [
-      [{ text: 'buy a link', data: cb.buy(1) }],
+      [{ text: 'choose Muse bundle', data: cb.catalogue }],
       [
-        { text: 'see proof', data: cb.proof },
+        { text: 'prices', data: cb.price() },
         { text: 'how it works', data: cb.help('how') },
       ],
     ],
   };
 }
 
+export function catalogueCard(products: CatalogueProduct[]): OutMessage {
+  return {
+    text: ['samkiel subs', 'choose your Muse bundle:', ...products.map((p) => `${p.shortLabel} · ${naira(p.priceNgn)} + fee`), 'delivery is a ready-made Muse account or OTP login. use VPN US/Canada, do not change account info or password. no warranty, no refund.'].join('\n'),
+    keyboard: [...products.map((p) => [{ text: `${p.shortLabel} · ${naira(p.priceNgn)}`, data: cb.buy(p.key) }]), [{ text: 'how it works', data: cb.help('how') }]],
+  };
+}
+
 // ---------------------------------------------------------------- summary card (before payment)
 
 export interface SummaryInput {
-  order: Pick<Order, 'id' | 'orderNo' | 'quantity' | 'unitPriceNgn' | 'feeNgn' | 'amountNgn' | 'checkoutUrl'>;
+  order: Pick<Order, 'id' | 'orderNo' | 'quantity' | 'unitPriceNgn' | 'feeNgn' | 'amountNgn' | 'checkoutUrl'> & Partial<Pick<Order,'productLabel'>>;
   /** Most this buyer can have in this order right now. */
   maxQuantity: number;
   offerText: string;
@@ -125,6 +134,8 @@ export function payLabel(order: Pick<Order, 'amountNgn'>, facts: UiFacts): strin
 
 export interface DraftCardInput {
   quantity: number;
+  product?: CatalogueProduct;
+  products?: CatalogueProduct[];
   unitPriceNgn: number;
   totalNgn: number;
   maxQuantity: number;
@@ -132,21 +143,17 @@ export interface DraftCardInput {
   facts: UiFacts;
 }
 
-export function draftCard({ quantity: q, unitPriceNgn, totalNgn, maxQuantity, offerText, facts }: DraftCardInput): OutMessage {
+export function draftCard({ quantity: _q, unitPriceNgn, totalNgn, maxQuantity: _maxQuantity, offerText, facts, product, products = [] }: DraftCardInput): OutMessage {
   const keyboard: Keyboard = [
-    [
-      { text: '−', data: q > 1 ? cb.draftQty(q - 1) : cb.noop },
-      { text: `${q}`, data: cb.noop },
-      { text: '+', data: q < maxQuantity ? cb.draftQty(q + 1) : cb.noop },
-    ],
+    ...products.map((p) => [{ text: `${p.key === product?.key ? '✅ ' : ''}${p.shortLabel} · ${naira(p.priceNgn)}`, data: cb.draftQty(p.key) }]),
     [{ text: `continue · ${facts.grossUp ? naira(totalNgn) : `${naira(totalNgn)} + fee`}`, data: cb.continuePay() }],
     [{ text: 'cancel', data: cb.cancelDraft }],
   ];
   return {
     text: [
-      'how many links?',
-      `${naira(unitPriceNgn)} each + fee`,
-      '⚠️ no refund if a link expires before you activate it',
+      product ? product.label : 'choose your Muse bundle',
+      `${naira(unitPriceNgn)} + fee`,
+      product?.deliveryNote ?? 'delivery is a ready-made Muse account or OTP login. use VPN US/Canada, do not change account info or password. no warranty, no refund.',
       `🔥 ${offerText}`,
     ].join('\n'),
     keyboard,
@@ -154,7 +161,7 @@ export function draftCard({ quantity: q, unitPriceNgn, totalNgn, maxQuantity, of
 }
 
 export interface PaymentCardInput {
-  order: Pick<Order, 'id' | 'orderNo' | 'quantity' | 'amountNgn' | 'checkoutUrl' | 'expiresAt'>;
+  order: Pick<Order, 'id' | 'orderNo' | 'quantity' | 'amountNgn' | 'checkoutUrl' | 'expiresAt'> & Partial<Pick<Order, 'productLabel'>>;
   facts: UiFacts;
   now?: Date;
 }
@@ -173,7 +180,7 @@ export function paymentCard({ order, facts, now = new Date() }: PaymentCardInput
   keyboard.push([{ text: 'cancel', data: cb.cancel(order.id) }]);
   return {
     text: [
-      `order ${order.orderNo} · ${order.quantity} ${plural(order.quantity, 'link', 'links')}`,
+      `order ${order.orderNo} · ${order.productLabel ?? 'Muse tokens'}`,
       total,
       `⏳ pay before ${timeWat} wat · ${mm}:${ss} left`,
     ].join('\n'),
@@ -208,9 +215,9 @@ export function summaryCard({ order, maxQuantity, offerText, facts }: SummaryInp
   keyboard.push([{ text: 'cancel', data: cb.cancel(order.id) }]);
   return {
     text: [
-      `how many links?`,
+      `${order.productLabel ?? 'Muse tokens'}`,
       `${naira(order.unitPriceNgn)} each + fee`,
-      '⚠️ no refund if a link expires before you activate it',
+      'use VPN US/Canada. do not change account info or password. no warranty, no refund.',
       `🔥 ${offerText}`,
     ].join('\n'),
     keyboard,
@@ -222,19 +229,19 @@ export type SummaryOutcome = 'getting' | 'delivered' | 'late' | 'held' | 'expire
 /** Outcomes after which the card never changes again. */
 export const FINAL_OUTCOMES: readonly SummaryOutcome[] = ['delivered', 'expired', 'cancelled', 'refunded'];
 
-export const EXPIRED_TEXT = 'expired ⌛ send /buy to start again. if you already paid, wait a minute, your link will still arrive.';
+export const EXPIRED_TEXT = 'expired ⌛ send /buy to start again. if you already paid, wait a minute, your delivery will still arrive.';
 
 /**
  * What the payment card becomes once paid or closed, with no buttons. The same message goes
- * "✅ paid, getting your links…" then "🎉 delivered": no separate checklist or receipt.
+ * "✅ paid, getting your delivery…" then "🎉 delivered": no separate checklist or receipt.
  */
 export function summaryResolved(order: Pick<Order, 'orderNo' | 'quantity'>, outcome: SummaryOutcome): OutMessage {
   const q = order.quantity;
-  const head = `order ${order.orderNo} · ${q} ${plural(q, 'link', 'links')}`;
+  const head = `order ${order.orderNo} · ${q} ${plural(q, 'bundle', 'bundles')}`;
   const text = {
-    getting: `${head}\n✅ paid, getting your ${plural(q, 'link', 'links')}…`,
+    getting: `${head}\n✅ paid, getting your ${plural(q, 'bundle', 'bundles')}…`,
     delivered: `${head}\n🎉 delivered`,
-    late: `${head}\n✅ paid, being sorted. we'll send your ${plural(q, 'link', 'links')} here.`,
+    late: `${head}\n✅ paid, being sorted. we'll send your ${plural(q, 'bundle', 'bundles')} here.`,
     held: `payment received, being checked · order ${order.orderNo}`,
     expired: EXPIRED_TEXT,
     cancelled: 'cancelled',
@@ -253,11 +260,11 @@ export type StatusOrder = Pick<
 
 const isFree = (order: Partial<Pick<Order, 'source'>>) => order.source === 'referral_reward';
 const amountLine = (order: StatusOrder, facts: UiFacts, paid = '') =>
-  isFree(order) ? 'free referral link 🎁' : `${naira(order.amountNgn)}${paid}${facts.grossUp ? '' : ' + fee'}`;
+  isFree(order) ? 'free referral bundle 🎁' : `${naira(order.amountNgn)}${paid}${facts.grossUp ? '' : ' + fee'}`;
 
 export function renderStatus(order: StatusOrder, facts: UiFacts): OutMessage {
   const q = order.quantity;
-  const getting = `getting your ${plural(q, 'link', 'links')}`;
+  const getting = `getting your ${plural(q, 'bundle', 'bundles')}`;
   const steps = ['order created', 'waiting for payment', 'payment received', getting, 'delivered'];
   const tick = (marks: string[], extra: string[] = []) =>
     [`order ${order.orderNo}`, ...steps.map((s, i) => `${marks[i] ?? '⬜'} ${s}`), ...extra].join('\n');
@@ -273,12 +280,12 @@ export function renderStatus(order: StatusOrder, facts: UiFacts): OutMessage {
       text = tick(['✅', '✅', '✅', '⏳']);
       break;
     case 'partial':
-      text = tick(['✅', '✅', '✅', '⏳'], ["some links are ready, the rest are being sorted. we'll message you here."]);
+      text = tick(['✅', '✅', '✅', '⏳'], ["part of your delivery is ready, the rest is being sorted. we'll message you here."]);
       break;
     case 'delivered':
       text = tick(['✅', '✅', '✅', '✅', '✅'], [
         '',
-        `receipt: ${q} ${plural(q, 'link', 'links')} · ${amountLine(order, facts, ' paid')}`,
+        `receipt: ${q} ${plural(q, 'bundle', 'bundles')} · ${amountLine(order, facts, ' paid')}`,
         order.paidAt ? `paid ${watDateTime(order.paidAt)}` : '',
       ].filter(Boolean));
       break;
@@ -302,7 +309,7 @@ export function renderStatus(order: StatusOrder, facts: UiFacts): OutMessage {
   return { text };
 }
 
-// ---------------------------------------------------------------- links (delivery and "show my links")
+// ---------------------------------------------------------------- deliveries (delivery and "show my delivery")
 
 export interface LinkItem {
   /** 1-based position in the order; numbers past the quantity are replacements. */
@@ -339,13 +346,16 @@ export function linksMessages(input: {
   remaining: number;
   facts: UiFacts;
   isReward?: boolean;
+  productLabel?: string;
+  productKey?: string;
 }): LinksMessage[] {
-  const { orderNo, quantity, links, mode, remaining, facts, isReward } = input;
+  const { orderNo, quantity, links, mode, remaining, facts, isReward, productLabel, productKey } = input;
   const open = links.filter((l) => !l.activatedAt);
   const tappable = open.filter((l) => l.itemId);
   const label = (l: LinkItem) => linkLabel(l.number, quantity, links.length);
   const header = isReward
-    ? '🎁 your free link'
+    ? '🎁 your free Muse bundle'
+    : productLabel && mode === 'first' ? `🎉 order ${orderNo} delivered · ${productLabel}`
     : {
         first: `🎉 order ${orderNo} delivered`,
         more: `more of order ${orderNo} is ready ✅`,
@@ -364,24 +374,24 @@ export function linksMessages(input: {
   });
   const still =
     remaining > 0
-      ? [`the other ${remaining === 1 ? 'link is' : `${remaining} links are`} being sorted, we'll send ${plural(remaining, 'it', 'them')} here.`]
+      ? [`the other ${remaining === 1 ? 'delivery is' : `${remaining} deliveries are`} being sorted, we'll send ${plural(remaining, 'it', 'them')} here.`]
       : [];
   const footer =
     open.length > 0
       ? [
-          "paste it in the browser where you're signed in to the google account you want it on, then activate.",
-          '⚠️ expires soon. no refund if it expires before you activate it.',
-          ...(tappable.length === 1 ? ["once it's activated, tap ✅ below and i'll close it here."] : []),
-          ...(tappable.length > 1 ? ["once a link is activated, tap its ✅ below and i'll close it here."] : []),
+          "save this delivery now. do not share it.",
+          productKey?.startsWith('muse') ? '⚠️ use VPN US/Canada. do not change account info or password. no warranty, no refund.' : '⚠️ activate right away.',
+          ...(tappable.length === 1 ? ["once saved, tap ✅ below and i'll close it here."] : []),
+
           ...still,
         ]
-      : ['enjoy google ai pro!', ...still];
+      : ['enjoy your Muse tokens!', ...still];
   const intro =
     open.length === 0
-      ? `${plural(links.length, 'this link is', 'these links are')} activated ✅`
+      ? `${plural(links.length, 'this delivery is', 'these deliveries are')} saved and closed ✅`
       : mode === 'first'
         ? undefined
-        : `your ${plural(open.length, 'link', 'links')}, tap to copy:`;
+        : `your ${plural(open.length, 'delivery', 'deliveries')}, tap to copy:`;
   const blocks = [intro ? `${header}\n${intro}` : header, ...linkBlocks, footer.join('\n')];
   const groups = packBlocks(blocks);
 
@@ -425,7 +435,7 @@ export function delayedMessage(order: Pick<Order, 'orderNo' | 'quantity'>, facts
   return {
     text: [
       `payment confirmed ✅ order ${order.orderNo}`,
-      `${one ? 'your link is' : 'your links are'} taking a little longer than usual. we're on it and will send ${one ? 'it' : 'them'} here, no need to pay again.`,
+      `${one ? 'your delivery is' : 'your deliveries are'} taking a little longer than usual. we're on it and will send ${one ? 'it' : 'them'} here, no need to pay again.`,
     ].join('\n'),
     keyboard: [[supportButton(facts, order.orderNo)]],
   };
@@ -462,13 +472,13 @@ export function statusLabel(order: Pick<Order, 'status' | 'paidAt'> & Partial<Pi
 export function historyList({ orders, page, hasNext }: { orders: HistoryOrder[]; page: number; hasNext: boolean }): OutMessage {
   if (orders.length === 0 && page === 1) {
     return {
-      text: "you haven't bought anything yet. tap below to get your first link.",
-      keyboard: [[{ text: 'buy now', data: cb.buy(1) }]],
+      text: "you haven't bought anything yet. tap below to choose a bundle.",
+      keyboard: [[{ text: 'choose bundle', data: cb.catalogue }]],
     };
   }
   const keyboard: Keyboard = orders.map((o) => [
     {
-      text: `${o.orderNo} · ${isFree(o) ? 'free link 🎁' : `${o.quantity} ${plural(o.quantity, 'link', 'links')}`} · ${watDate(o.createdAt)} · ${statusLabel(o)}`,
+      text: `${o.orderNo} · ${isFree(o) ? 'free bundle 🎁' : `${o.quantity} ${plural(o.quantity, 'bundle', 'bundles')}`} · ${watDate(o.createdAt)} · ${statusLabel(o)}`,
       data: cb.order(o.id, page),
     },
   ]);
@@ -494,7 +504,7 @@ export function orderCard({
   facts: UiFacts;
 }): OutMessage {
   const keyboard: Keyboard = [];
-  if (openLinks > 0) keyboard.push([{ text: 'show my links', data: cb.links(order.id) }]);
+  if (openLinks > 0) keyboard.push([{ text: 'show my delivery', data: cb.links(order.id) }]);
   if ((order.status === 'awaiting_payment' || order.status === 'created') && order.checkoutUrl) {
     keyboard.push([{ text: `pay ${payLabel(order, facts)}`, url: order.checkoutUrl }]);
   }
@@ -504,9 +514,9 @@ export function orderCard({
     text: [
       renderStatus(order, facts).text,
       '',
-      `${order.quantity} ${plural(order.quantity, 'link', 'links')} · ${amountLine(order, facts)}`,
+      `${order.quantity} ${plural(order.quantity, 'bundle', 'bundles')} · ${amountLine(order, facts)}`,
       `ordered ${watDateTime(order.createdAt)}`,
-      ...(activatedLinks > 0 ? [`activated: ${activatedLinks} ${plural(activatedLinks, 'link', 'links')} ✅ (closed)`] : []),
+      ...(activatedLinks > 0 ? [`activated: ${activatedLinks} ${plural(activatedLinks, 'bundle', 'bundles')} ✅ (closed)`] : []),
     ].join('\n'),
     keyboard,
   };
@@ -518,7 +528,7 @@ export function helpHub(facts: UiFacts): OutMessage {
   const topics = HELP_TOPICS.map((t) => ({ text: t.label, data: cb.help(t.page) }));
   const keyboard: Keyboard = [];
   for (let i = 0; i < topics.length; i += 2) keyboard.push(topics.slice(i, i + 2));
-  keyboard.push([{ text: 'see proof', data: cb.proof }, { text: 'my orders', data: cb.history(1) }]);
+  keyboard.push([{ text: 'prices', data: cb.price() }, { text: 'my orders', data: cb.history(1) }]);
   keyboard.push([{ text: 'invite & earn 🎁', data: cb.inviteHere }, supportButton(facts, undefined, 'support')]);
   return { text: HELP_HUB_TEXT, keyboard };
 }
@@ -535,20 +545,20 @@ export interface InviteInput {
   capReached: boolean;
 }
 
-export const INVITE_SHARE_TEXT = 'get google ai pro for 18 months, delivered on telegram 👇';
+export const INVITE_SHARE_TEXT = 'get Muse tokens from samkiel subs, delivered on telegram 👇';
 
 export function inviteView({ link, threshold, maxRewards, qualified, earned, capReached }: InviteInput): OutMessage {
   const share = `https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent(INVITE_SHARE_TEXT)}`;
   const inCycle = qualified % threshold;
   const bar = '▰'.repeat(inCycle) + '▱'.repeat(threshold - inCycle);
   const head = capReached
-    ? [`you've earned the most free links (${maxRewards}) 🎉 thanks for sharing.`, 'friends can still use your link.']
+    ? [`you've earned the most free bundles (${maxRewards}) 🎉 thanks for sharing.`, 'friends can still use your link.']
     : [
-        `invite ${threshold} friends who buy a link and get 1 free link 🎁`,
+        `invite ${threshold} friends who buy and get a free Muse 1B bundle 🎁`,
         `progress: ${bar} ${inCycle} of ${threshold} ${plural(threshold, 'friend has', 'friends have')} bought`,
       ];
   return {
-    text: [...head, `free links earned: ${earned}`, 'your link, tap to copy:', `<code>${escapeHtml(link)}</code>`].join('\n'),
+    text: [...head, `free bundles earned: ${earned}`, 'your link, tap to copy:', `<code>${escapeHtml(link)}</code>`].join('\n'),
     html: true,
     keyboard: [[{ text: 'share with friends', url: share }], [{ text: 'my orders', data: cb.history(1) }]],
   };
@@ -556,19 +566,15 @@ export function inviteView({ link, threshold, maxRewards, qualified, earned, cap
 
 // ---------------------------------------------------------------- price (no order yet)
 
-/** "3 links: ₦10,500 + fee" with a buy button. `totalNgn` already includes the fee when grossed up. */
-export function priceView(quantity: number, totalNgn: number, facts: UiFacts): OutMessage {
-  const q = Math.max(1, quantity);
+/** Bundle price with a buy button. `totalNgn` already includes the fee when grossed up. */
+export function priceView(quantity: number, totalNgn: number, facts: UiFacts, product?: CatalogueProduct): OutMessage {
   const total = facts.grossUp ? `${naira(totalNgn)} in total` : `${naira(totalNgn)} + fee`;
-  return {
-    text: q === 1 ? `one link is ${total}. it lands here about a minute after you pay.` : `${q} links come to ${total}. they land here about a minute after you pay.`,
-    keyboard: [[{ text: q === 1 ? 'buy a link' : `buy ${q}`, data: cb.buy(q) }, { text: 'see proof', data: cb.proof }]],
-  };
+  return { text: `${product?.label ?? 'Muse 30-31B tokens'} is ${total}. delivery lands here after payment.\n1B ₦800 · 2B ₦1,500 · 10B ₦3,000 · 30-31B ₦5,000 + fee`, keyboard: [[{ text: 'choose bundle', data: cb.catalogue }]] };
 }
 
 export function helpView(page: HelpPage, facts: UiFacts, offerText: string): OutMessage {
   const keyboard: Keyboard = [];
-  if (page === 'how' || page === 'get' || page === 'offer') keyboard.push([{ text: 'buy a link', data: cb.buy(1) }]);
+  if (page === 'how' || page === 'get' || page === 'offer') keyboard.push([{ text: 'choose bundle', data: cb.catalogue }]);
   if (page === 'policy' || page === 'plan') keyboard.push([supportButton(facts)]);
   keyboard.push([{ text: '‹ back', data: cb.help('hub') }]);
   return { text: helpPage(page, helpContext(facts, offerText)), keyboard };
@@ -578,7 +584,7 @@ export function helpView(page: HelpPage, facts: UiFacts, offerText: string): Out
 
 export function reminderMessage(order: Pick<Order, 'id' | 'orderNo' | 'quantity'>): OutMessage {
   return {
-    text: `did you activate your ${plural(order.quantity, 'link', 'links')}? order ${order.orderNo}\nif yes, tap below and i'll close ${plural(order.quantity, 'it', 'them')} here.`,
+    text: `did you save your Muse delivery? order ${order.orderNo}\nif yes, tap below and i'll close it here.`,
     keyboard: [
       [
         { text: 'yes, activated ✅', data: cb.activated(order.id) },
@@ -589,7 +595,7 @@ export function reminderMessage(order: Pick<Order, 'id' | 'orderNo' | 'quantity'
 }
 
 export function activatedReply(order: Pick<Order, 'orderNo'>): OutMessage {
-  return { text: `great, enjoy google ai pro ✅ order ${order.orderNo}` };
+  return { text: `great, enjoy your Muse tokens ✅ order ${order.orderNo}` };
 }
 
 export function activationHelpReply(order: Pick<Order, 'orderNo'>, facts: UiFacts): OutMessage {

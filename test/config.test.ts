@@ -32,13 +32,13 @@ describe('loadConfig', () => {
     const config = loadConfig(validEnv);
     expect(config.NODE_ENV).toBe('development');
     expect(config.PORT).toBe(3000);
-    expect(config.UNIT_PRICE_NGN).toBe(3500);
+    expect(config.UNIT_PRICE_NGN).toBe(5000);
     expect(config.MAX_QTY_PER_ORDER).toBe(10);
     expect(config.LOW_BALANCE_ORDERS).toBe(5);
     expect(config.GROSS_UP).toBe(false);
     expect(config.FEE_PCT).toBe(0.02);
     expect(config.FEE_FLAT).toBe(0);
-    expect(config.RESELLER_BASE_URL).toBe('https://api-geminipro.ignorelist.com/api/reseller/v1');
+    expect(config.RESELLER_BASE_URL).toBe('https://api.renqis.online/api/reseller/v1');
     expect(config.RESELLER_MOCK_URL).toBe('http://127.0.0.1:4010/api/reseller/v1');
     expect(config.GROQ_MODELS).toEqual(['qwen/qwen3.8-27b', 'openai/gpt-oss-120b', 'openai/gpt-oss-20b']);
     expect(config.LLM_CONCURRENCY).toBe(6);
@@ -48,8 +48,8 @@ describe('loadConfig', () => {
     expect(config.SALES_CUTOFF).toBeUndefined();
     expect(config.RESEND_API_KEY).toBeUndefined();
     expect(config.BACHS_WEBHOOK_SECRET).toBeUndefined();
-    expect(config.TELEGRAM_BOT_USERNAME).toBe('geminiprosamkiel_bot');
-    expect(botLink(config)).toBe('https://t.me/geminiprosamkiel_bot');
+    expect(config.TELEGRAM_BOT_USERNAME).toBe('samkielsubsbot');
+    expect(botLink(config)).toBe('https://t.me/samkielsubsbot');
     expect(config.GATE_CHANNEL).toBe('@samkieldevtg');
     expect(config.GATE_CHANNEL_URL).toBe('https://t.me/samkieldevtg');
     expect(config.MESSAGE_EFFECT_CONFETTI).toBe('5046509860389126442');
@@ -115,7 +115,7 @@ describe('loadConfig', () => {
   });
 
   it('refuses a live Bachs key with the mock reseller', () => {
-    const live = { ...requiredEnv, BACHS_SECRET_KEY: 'sk_live_abc_123' };
+    const live = { ...requiredEnv, BACHS_SECRET_KEY: 'sk_live_abc_123', RESELLER_MUSE_1B_PRODUCT_ID:'101', RESELLER_MUSE_2B_PRODUCT_ID:'102', RESELLER_MUSE_10B_PRODUCT_ID:'103', RESELLER_MUSE_30B_PRODUCT_ID:'104' };
     expect(configError({ ...live, RESELLER_MOCK: 'true' })).toContain(
       'RESELLER_MOCK: must be false with a live Bachs key',
     );

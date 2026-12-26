@@ -15,6 +15,7 @@ import { isPaused } from './settings.js';
 // Its payment_reference is `reward_<referrer>_<n>`, so reward n is created at most once.
 
 export interface ReferralConfig {
+  rewardSupplierProductId?: number;
   threshold: number;
   maxRewards: number;
   botUsername: string;
@@ -128,7 +129,7 @@ export async function referralProgress(db: Db, telegramId: number, cfg: Pick<Ref
 }
 
 /** Creates reward orders up to what is earned. Idempotent: reward n has a fixed reference. */
-export async function createRewardOrders(db: Db, telegramId: number, cfg: Pick<ReferralConfig, 'threshold' | 'maxRewards'>): Promise<string[]> {
+export async function createRewardOrders(db: Db, telegramId: number, cfg: Pick<ReferralConfig, 'threshold' | 'maxRewards' | 'rewardSupplierProductId'>): Promise<string[]> {
   const progress = await referralProgress(db, telegramId, cfg);
   const created: string[] = [];
   for (let n = progress.granted + 1; n <= progress.granted + progress.due; n++) {
@@ -137,6 +138,7 @@ export async function createRewardOrders(db: Db, telegramId: number, cfg: Pick<R
       .values({
         telegramId,
         quantity: 1,
+        productKey: 'muse-1b', productLabel: 'Muse 1B tokens', supplierProductId: cfg.rewardSupplierProductId ?? null,
         unitPriceNgn: 0,
         amountNgn: 0,
         status: 'paid',
@@ -176,7 +178,7 @@ export function createReferrals(deps: ReferralDeps) {
     if (await isPaused(db)) blocked = 'sales are paused';
     else {
       try {
-        const { maxQuantity } = await deps.reseller.getAvailability(await reservedUnits(db));
+        const { maxQuantity } = await deps.reseller.getAvailability(await reservedUnits(db, config.rewardSupplierProductId), config.rewardSupplierProductId);
         if (maxQuantity < due) blocked = 'not enough stock or balance';
       } catch {
         blocked = 'the reseller could not be reached';
@@ -186,7 +188,7 @@ export function createReferrals(deps: ReferralDeps) {
       deps.notify({
         level: 'warning',
         title: 'referral reward waiting',
-        body: `Free referral links are due but not sent yet: ${blocked}. They go out automatically once this clears.`,
+        body: `Free referral bundles are due but not sent yet: ${blocked}. They go out automatically once this clears.`,
         cooldownKey: 'referral_reward_waiting',
       });
       return 0;
@@ -211,7 +213,7 @@ export function createReferrals(deps: ReferralDeps) {
       const inCycle = progress.qualified % config.threshold || config.threshold;
       const text =
         inCycle === config.threshold
-          ? `${inCycle} of ${config.threshold} friends bought 🎉 your free link is on the way`
+          ? `${inCycle} of ${config.threshold} friends bought 🎉 your free Muse 1B bundle is on the way`
           : `${inCycle} of ${config.threshold} friends bought 🎉`;
       await deps.port.send(referrerId, { text }).catch((err: unknown) => logger.warn({ referrerId, err: (err as Error).message }, 'referral progress not sent'));
     }

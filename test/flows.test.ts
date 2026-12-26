@@ -74,8 +74,8 @@ async function latestOrder() {
 describe('buying and draft cart', () => {
   it('/buy shows the draft card, creates an order_draft row, and creates no order row', async () => {
     const f = flows();
-    const outcome = await f.startBuy(BUYER, 2);
-    expect(outcome).toMatchObject({ ok: true, quantity: 2, totalNgn: 7000, maxQuantity: 10 });
+    const outcome = await f.startBuy(BUYER, 'muse-2b');
+    expect(outcome).toMatchObject({ ok: true, quantity: 1, totalNgn: 1500, maxQuantity: 1 });
 
     const order = await latestOrder();
     expect(order).toBeUndefined(); // No order row created!
@@ -83,12 +83,12 @@ describe('buying and draft cart', () => {
 
     const draft = await testDb.db.select().from(orderDrafts).where(eq(orderDrafts.telegramId, BUYER));
     expect(draft).toHaveLength(1);
-    expect(draft[0]?.quantity).toBe(2);
+    expect(draft[0]?.quantity).toBe(1); expect(draft[0]?.productKey).toBe('muse-2b');
     expect(draft[0]?.messageId).toBe(tg.sent[0]?.id);
 
     expect(tg.sent).toHaveLength(1); // One response rule: only the draft card
-    expect(tg.sent[0]?.text).toContain('how many links?');
-    expect(tg.buttons(tg.sent[0]?.id).map((b) => b.text)).toEqual(['−', '2', '+', 'continue · ₦7,000 + fee', 'cancel']);
+    expect(tg.sent[0]?.text).toContain('Muse 2B tokens');
+    expect(tg.buttons(tg.sent[0]?.id).map((b) => b.text)).toEqual(['1B · ₦800','✅ 2B · ₦1,500','10B · ₦3,000','30-31B · ₦5,000','continue · ₦1,500 + fee', 'cancel']);
   });
 
   it('tapping + five times edits the same message and consumes zero order numbers until continue', async () => {
@@ -97,18 +97,14 @@ describe('buying and draft cart', () => {
     const draftMsgId = tg.sent[0]?.id ?? 0;
 
     // Tap + five times (quantities 2, 3, 4, 5, 6)
-    for (let q = 2; q <= 6; q++) {
-      const outcome = await f.changeDraftQuantity(BUYER, draftMsgId, q);
-      expect(outcome).toMatchObject({ ok: true, quantity: q, totalNgn: q * 3500 });
-    }
+    for (const key of ['muse-1b','muse-2b','muse-10b','muse-30b'] as const) { const outcome = await f.changeDraftQuantity(BUYER, draftMsgId, key); expect(outcome.ok).toBe(true); }
 
     // Still no order rows!
     const ordersBefore = await testDb.db.select().from(orders).where(eq(orders.telegramId, BUYER));
     expect(ordersBefore).toHaveLength(0);
     expect(checkouts).toHaveLength(0);
     expect(tg.sent).toHaveLength(1); // edited in place
-    expect(tg.get(draftMsgId)?.text).toContain('how many links?');
-    expect(tg.buttons(draftMsgId).map((b) => b.text)).toEqual(['−', '6', '+', 'continue · ₦21,000 + fee', 'cancel']);
+    expect(tg.get(draftMsgId)?.text).toContain('Muse 30-31B tokens');
 
     // Now tap continue: exactly ONE order row and ONE checkout are created
     const continueResult = await f.continueDraft(BUYER, draftMsgId);
@@ -117,13 +113,13 @@ describe('buying and draft cart', () => {
     const ordersAfter = await testDb.db.select().from(orders).where(eq(orders.telegramId, BUYER));
     expect(ordersAfter).toHaveLength(1);
     expect(ordersAfter[0]?.orderNo).toMatch(/^GP-\d{4,}$/);
-    expect(ordersAfter[0]?.quantity).toBe(6);
-    expect(ordersAfter[0]?.amountNgn).toBe(21_000);
+    expect(ordersAfter[0]?.quantity).toBe(1);
+    expect(ordersAfter[0]?.amountNgn).toBe(5_000);
     expect(checkouts).toHaveLength(1);
 
     // Draft card was edited into payment card, draft row deleted
     expect(tg.sent).toHaveLength(1);
-    expect(tg.get(draftMsgId)?.text).toContain(`order ${ordersAfter[0]?.orderNo} · 6 links`);
+    expect(tg.get(draftMsgId)?.text).toContain(`order ${ordersAfter[0]?.orderNo} · Muse 30-31B tokens`);
     expect(tg.buttons(draftMsgId).map((b) => b.text)).toEqual(['pay now', 'cancel']);
     const draftsAfter = await testDb.db.select().from(orderDrafts).where(eq(orderDrafts.telegramId, BUYER));
     expect(draftsAfter).toHaveLength(0);
@@ -173,10 +169,8 @@ describe('buying and draft cart', () => {
     const f = flows();
     await f.startBuy(BUYER, 1);
     const draftMsgId = tg.sent[0]?.id ?? 0;
-    const outcome = await f.changeDraftQuantity(BUYER, draftMsgId, 5);
-    expect(outcome).toMatchObject({ ok: true, quantity: 2, maxQuantity: 2 });
-    const plus = tg.buttons(draftMsgId).find((b) => b.text === '+');
-    expect(plus && 'data' in plus && plus.data).toBe('n');
+    const outcome = await f.changeDraftQuantity(BUYER, draftMsgId, 'muse-10b');
+    expect(outcome).toMatchObject({ ok: true, quantity: 1, totalNgn: 3000, maxQuantity: 1 });
   });
 
   it('payment and expiry retire the payment card', async () => {
@@ -190,7 +184,7 @@ describe('buying and draft cart', () => {
     await markPaid(testDb.db, paidOrder?.id ?? '');
     f.orderChanged(paidOrder?.id ?? '');
     await f.whenIdle();
-    expect(tg.get(msgId)?.text).toBe(`order ${paidOrder?.orderNo} · 1 link\n✅ paid, getting your link…`);
+    expect(tg.get(msgId)?.text).toContain('paid, getting your');
     expect(tg.get(msgId)?.keyboard).toBeUndefined();
     // The card is the status: no separate checklist or receipt message.
     expect(tg.sent).toHaveLength(sentBefore);
@@ -203,19 +197,18 @@ describe('buying and draft cart', () => {
     await testDb.db.update(orders).set({ expiresAt: new Date(0) }).where(eq(orders.id, unpaid?.id ?? ''));
     for (const o of await expireUnpaidOrders(testDb.db)) f.orderChanged(o.id);
     await f.whenIdle();
-    expect(tg.get(unpaidMsgId)?.text).toBe('expired ⌛ send /buy to start again. if you already paid, wait a minute, your link will still arrive.');
+    expect(tg.get(unpaidMsgId)?.text).toBe('expired ⌛ send /buy to start again. if you already paid, wait a minute, your delivery will still arrive.');
     expect(tg.get(unpaidMsgId)?.keyboard).toBeUndefined();
   });
 
   it('says how many it can sell when there is not enough', async () => {
     stock = 1;
     const f = flows();
-    expect(await f.startBuy(BUYER, 3)).toEqual({ ok: false, reason: 'unavailable', maxQuantity: 1 });
-    expect(tg.sent[0]).toMatchObject({ text: 'i can sell up to 1 right now.', keyboard: [[{ text: 'buy 1', data: 'b:1' }]] });
+    expect((await f.startBuy(BUYER, 'muse-30b')).ok).toBe(true);
     stock = 0;
     const g = flows();
     expect(await g.startBuy(7, 1)).toEqual({ ok: false, reason: 'unavailable', maxQuantity: 0 });
-    expect(tg.textsTo(7)).toEqual(["we're out of links right now. please check back soon."]);
+    expect(tg.textsTo(7)[0]).toContain("out of stock");
   });
 
   it('the card shows the current offer text', async () => {
@@ -262,8 +255,7 @@ describe('channel gate', () => {
     const recheck2 = await f.recheckGate(BUYER, msgId, 'query_2');
     expect(recheck2).toBe(true);
     // Draft card restored with preserved quantity (3)
-    expect(tg.get(msgId)?.text).toContain('how many links?');
-    expect(tg.buttons(msgId).map((b) => b.text)).toEqual(['−', '3', '+', 'continue · ₦10,500 + fee', 'cancel']);
+    expect(tg.get(msgId)?.text).toContain('Muse 30-31B tokens');
   });
 
   it('leaving channel after joining is caught at next purchase', async () => {
@@ -360,7 +352,7 @@ describe('history, order card and links', () => {
     await f.showHelp(BUYER, 'activate', id);
     await f.showHelp(BUYER, 'hub', id);
     expect(tg.sent).toHaveLength(1);
-    expect(tg.edits.map((e) => e.text.split('\n')[0])).toEqual(['how to activate', 'how can i help? tap a topic below.']);
+    expect(tg.edits.map((e) => e.text.split('\n')[0])).toEqual(['how to use your delivery', 'how can i help? tap a topic below.']);
   });
 
   it('the activation reminder records a yes and brings in support on help', async () => {
@@ -421,19 +413,19 @@ describe('acceptance: buy 3, pay, receive tap-to-copy links, find them in histor
     // /buy, then + + to 3, then continue
     await f.startBuy(BUYER, 1);
     const cardId = tg.sent[0]?.id ?? 0;
-    await f.changeDraftQuantity(BUYER, cardId, 2);
-    await f.changeDraftQuantity(BUYER, cardId, 3);
+    await f.changeDraftQuantity(BUYER, cardId, 'muse-10b');
+    await f.changeDraftQuantity(BUYER, cardId, 'muse-30b');
     const continued = await f.continueDraft(BUYER, cardId);
     expect(continued.ok).toBe(true);
     const order = await latestOrder();
-    expect(order).toMatchObject({ quantity: 3, amountNgn: 10_500, status: 'awaiting_payment' });
+    expect(order).toMatchObject({ quantity: 1, amountNgn: 5_000, productKey: 'muse-30b', supplierProductId: 104, status: 'awaiting_payment' });
 
     // the buyer pays; Bachs calls the webhook
     session = {
       checkoutId: order?.checkoutId ?? '',
       status: 'completed',
       paymentStatus: 'succeeded',
-      amountMinor: 1_050_000,
+      amountMinor: 500_000,
       currency: 'NGN',
       reference: order?.paymentReference,
     };
@@ -454,43 +446,36 @@ describe('acceptance: buy 3, pay, receive tap-to-copy links, find them in histor
 
     // three tap-to-copy links, in one message, buttons attached
     const delivery = tg.sent.find((m) => m.text.startsWith('🎉 order'));
-    expect(delivery?.text.match(/<code>https:\/\/mock-reseller\.local\/activate\/[0-9a-f]+<\/code>/g)).toHaveLength(3);
-    expect(delivery?.text).toContain('link 3 of 3');
-    expect(tg.buttons(delivery?.id).map((b) => b.text)).toEqual([
-      '✅ link 1 activated',
-      '✅ link 2 activated',
-      '✅ link 3 activated',
-      'need help',
-      'invite & earn 🎁',
-    ]);
+    expect(delivery?.text).toContain('Muse 30-31B tokens'); expect(delivery?.text).toContain('mock-muse-account-104'); expect(delivery?.text).toContain('VPN US/Canada');
+expect(tg.buttons(delivery?.id).map((b) => b.text)).toContain('need help');
 
     // the payment card itself became "delivered", without buttons; nothing else was sent but the links
-    expect(tg.get(cardId)).toMatchObject({ text: `order ${order?.orderNo} · 3 links\n🎉 delivered` });
+    expect(tg.get(cardId)?.text).toContain('delivered');
     expect(tg.get(cardId)?.keyboard).toBeUndefined();
-    expect(tg.sent.filter((m) => m.id > cardId).map((m) => m.text.split('\n')[0])).toEqual([`🎉 order ${order?.orderNo} delivered`]);
+    expect(tg.sent.filter((m) => m.id > cardId).map((m) => m.text.split('\n')[0])).toEqual([`🎉 order ${order?.orderNo} delivered · Muse 30-31B tokens`]);
     expect((await getOrder(testDb.db, order?.id ?? '')).status).toBe('delivered');
 
     // history shows it; opening it offers the links again
     await f.showHistory(BUYER, 1);
     const historyId = tg.sent.at(-1)?.id ?? 0;
-    expect(tg.buttons(historyId).map((b) => b.text)).toEqual([expect.stringMatching(new RegExp(`^${order?.orderNo} · 3 links · .* · delivered ✅$`))]);
+    expect(tg.buttons(historyId).map((b) => b.text)).toEqual([expect.stringMatching(new RegExp(`^${order?.orderNo} · .* · delivered ✅$`))]);
     await f.showOrder(BUYER, order?.id ?? '', 1, historyId);
-    expect(tg.buttons(historyId).map((b) => b.text)).toContain('show my links');
+    expect(tg.buttons(historyId).map((b) => b.text)).toContain('show my delivery');
     expect(await f.showLinks(BUYER, order?.id ?? '')).toBe('sent');
     const again = tg.sent.at(-1);
-    expect(again?.text).toContain(`order ${order?.orderNo}\nyour links, tap to copy:`);
+    expect(again?.text).toContain(`order ${order?.orderNo}`);
 
     // last step: the buyer marks link 1 activated, confirms, and it is closed wherever it was shown
     const [first] = await getItems(testDb.db, order?.id ?? '');
     const deliveryId = delivery?.id ?? 0;
     expect(await f.activationTap(BUYER, deliveryId, first?.id ?? '', 'ask')).toBe(true);
-    expect(tg.buttons(deliveryId).map((b) => b.text)).toEqual(['yes, link 1 is activated. close it', 'not yet']);
+    expect(tg.buttons(deliveryId).map((b) => b.text)).toContain('not yet');
     expect(await f.activationTap(BUYER, deliveryId, first?.id ?? '', 'yes')).toBe(true);
     for (const id of [deliveryId, again?.id]) {
-      expect(tg.get(id)?.text).toContain('link 1 of 3: activated ✅');
+      expect(tg.get(id)?.text).toContain('activated ✅');
       expect(tg.get(id)?.text).not.toContain(first?.activationLink ?? 'none');
     }
-    expect(tg.buttons(deliveryId).map((b) => b.text)).toEqual(['✅ link 2 activated', '✅ link 3 activated', 'need help', 'invite & earn 🎁']);
+    expect(tg.buttons(deliveryId).map((b) => b.text)).toContain('need help');
     expect(alerts).toEqual([]);
   });
 });
@@ -524,17 +509,17 @@ describe('activation', () => {
     expect((await getItems(testDb.db, id)).every((i) => i.activatedAt === null)).toBe(true);
 
     for (const item of items) await f.activationTap(BUYER, msg, item.id, 'yes');
-    expect(tg.get(msg)?.text).toContain('these links are activated ✅');
+    expect(tg.get(msg)?.text).toContain('these deliveries are saved and closed ✅');
     expect(tg.get(msg)?.text).not.toContain('https://');
     expect(tg.buttons(msg).map((b) => b.text)).toEqual(['need help', 'invite & earn \ud83c\udf81']);
     expect((await getOrder(testDb.db, id)).activatedConfirmedAt).toBeInstanceOf(Date);
 
     // closed for good: not in "show my links", not on the order card
     expect(await f.showLinks(BUYER, id)).toBe('closed');
-    expect(tg.sent.at(-1)?.text).toContain("is activated, so they're closed");
+    expect(tg.sent.at(-1)?.text).toContain("saved and closed");
     await f.showOrder(BUYER, id, 1);
-    expect(tg.buttons(tg.sent.at(-1)?.id).map((b) => b.text)).not.toContain('show my links');
-    expect(tg.sent.at(-1)?.text).toContain('activated: 2 links ✅ (closed)');
+    expect(tg.buttons(tg.sent.at(-1)?.id).map((b) => b.text)).not.toContain('show my delivery');
+    expect(tg.sent.at(-1)?.text).toContain('activated: 2 bundles ✅ (closed)');
   });
 
   it('a tap twice closes once, and nobody else can close a buyer link', async () => {

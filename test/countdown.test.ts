@@ -124,7 +124,7 @@ describe('live payment countdown (Section 4)', () => {
     expect(await runner.tick()).toBe(1);
 
     expect(tg.get(msgId)?.text).toBe(
-      'expired ⌛ send /buy to start again. if you already paid, wait a minute, your link will still arrive.',
+      'expired ⌛ send /buy to start again. if you already paid, wait a minute, your delivery will still arrive.',
     );
     expect(tg.get(msgId)?.keyboard).toBeUndefined();
     expect((await getOrder(testDb.db, orderId)).status).toBe('expired');

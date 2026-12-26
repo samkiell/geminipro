@@ -4,6 +4,7 @@ import type { Db } from '../db/client.js';
 import { orderDrafts, orderItems, orders, users, type Order, type OrderDraft, type OrderItem, type OrderStatus } from '../db/schema.js';
 import type { PaymentProvider } from './payments.js';
 import { priceFor, type Price, type PricingConfig } from './pricing.js';
+import type { CatalogueProduct } from '../catalogue.js';
 import type { ResellerClient } from './reseller.js';
 import { isPaused } from './settings.js';
 
@@ -57,10 +58,10 @@ export type CreateOrderResult =
  */
 export async function createOrder(
   deps: CreateOrderDeps,
-  input: { telegramId: number; quantity: number },
+  input: { telegramId: number; quantity: number; product?: CatalogueProduct },
 ): Promise<CreateOrderResult> {
   const { db } = deps;
-  const { telegramId, quantity } = input;
+  const { telegramId, quantity, product } = input;
   const now = deps.now?.() ?? new Date();
 
   if (!Number.isInteger(quantity) || quantity < 1 || quantity > deps.maxQtyPerOrder) {
@@ -76,14 +77,14 @@ export async function createOrder(
 
   let maxQuantity: number;
   try {
-    ({ maxQuantity } = await deps.reseller.getAvailability(await reservedUnits(db)));
+    ({ maxQuantity } = await deps.reseller.getAvailability(await reservedUnits(db, product?.supplierProductId), product?.supplierProductId));
   } catch {
     // Cannot confirm stock or balance, so do not take money.
     return { ok: false, reason: 'unavailable', maxQuantity: 0 };
   }
   if (quantity > maxQuantity) return { ok: false, reason: 'unavailable', maxQuantity };
 
-  const price = priceFor(quantity, deps.pricing);
+  const price = priceFor(quantity, deps.pricing, product?.priceNgn);
   const windowMinutes = deps.paymentWindowMinutes ?? PAYMENT_WINDOW_MINUTES;
   const id = randomUUID();
   try {
@@ -91,6 +92,7 @@ export async function createOrder(
       id,
       telegramId,
       quantity,
+      ...(product && { productKey: product.key, productLabel: product.label, supplierProductId: product.supplierProductId ?? null }),
       unitPriceNgn: price.unitPriceNgn,
       feeNgn: price.feeNgn,
       amountNgn: price.totalNgn,
@@ -151,21 +153,22 @@ export async function findPendingOrder(db: Db, telegramId: number): Promise<Orde
  * Links promised but not yet bought: unpaid orders still inside their payment window, and paid
  * orders that are not fully fulfilled. They need stock and reseller balance just like a new order.
  */
-export async function reservedUnits(db: Db): Promise<number> {
+export async function reservedUnits(db: Db, supplierProductId?: number): Promise<number> {
   const open = or(
     inArray(orders.status, ['paid', 'fulfilling', 'partial']),
     and(eq(orders.status, 'needs_attention'), isNotNull(orders.paidAt)),
     and(inArray(orders.status, UNPAID_OPEN), sql`${orders.expiresAt} > now()`),
   );
+  const scoped = supplierProductId ? and(open, eq(orders.supplierProductId, supplierProductId)) : open;
   const [ordered] = await db
     .select({ units: sql<number>`coalesce(sum(${orders.quantity}), 0)::int` })
     .from(orders)
-    .where(open);
+    .where(scoped);
   const [bought] = await db
     .select({ units: sql<number>`count(*)::int` })
     .from(orderItems)
     .innerJoin(orders, eq(orderItems.orderId, orders.id))
-    .where(and(open, eq(orderItems.status, 'completed')));
+    .where(and(scoped, eq(orderItems.status, 'completed')));
   return (ordered?.units ?? 0) - (bought?.units ?? 0);
 }
 
@@ -476,13 +479,14 @@ export async function getOrderDraft(db: Db, telegramId: number): Promise<OrderDr
 
 export async function saveOrderDraft(
   db: Db,
-  { telegramId, quantity, messageId }: { telegramId: number; quantity: number; messageId?: number },
+  { telegramId, quantity, messageId, productKey }: { telegramId: number; quantity: number; messageId?: number; productKey?: string },
 ): Promise<OrderDraft> {
   const [draft] = await db
     .insert(orderDrafts)
     .values({
       telegramId,
       quantity,
+      ...(productKey && { productKey }),
       messageId,
       updatedAt: sql`now()`,
     })
@@ -490,6 +494,7 @@ export async function saveOrderDraft(
       target: orderDrafts.telegramId,
       set: {
         quantity,
+        ...(productKey && { productKey }),
         ...(messageId !== undefined && { messageId }),
         updatedAt: sql`now()`,
       },

@@ -19,6 +19,7 @@ import type { Flows } from './flows.js';
 import { createResponder } from './respond.js';
 import type { Keyboard, TelegramPort } from './telegram.js';
 import { priceView, STALE_BUTTON, type UiFacts } from './views.js';
+import { productKeyFromText, type CatalogueProduct, type ProductKey } from '../catalogue.js';
 
 // Buyer side of the bot: five commands (/start /buy /history /invite /help), button taps, and free text.
 // Free text costs at most one model call: the fast path and the cache answer common messages for
@@ -31,6 +32,7 @@ export interface BotDeps {
   flows: Flows;
   facts: UiFacts;
   pricing: PricingConfig;
+  catalogue?: CatalogueProduct[];
   /** One model decision per message (agent/brain.ts). */
   brain: { decide: (telegramId: number, userText: string) => Promise<BrainResult & { cached?: boolean }> };
   proof: Pick<Proof, 'send'>;
@@ -140,7 +142,7 @@ export function registerBot(bot: Bot, deps: BotDeps): void {
   });
   bot.command('buy', async (ctx) => {
     await clearEphemeral(ctx.chat.id);
-    await flows.startBuy(ctx.chat.id, Number(ctx.match.trim()) || 1);
+    const key = productKeyFromText(ctx.match); if (key) await flows.startBuy(ctx.chat.id, key); else await flows.showCatalogue(ctx.chat.id);
   });
   bot.command('history', async (ctx) => {
     await clearEphemeral(ctx.chat.id);
@@ -179,7 +181,7 @@ export function registerBot(bot: Bot, deps: BotDeps): void {
       case 'b': {
         await port.answer(queryId);
         if (messageId && ephemeral.get(telegramId) === messageId) await clearEphemeral(telegramId);
-        await flows.startBuy(telegramId, Number(a) || 1);
+        await flows.startBuy(telegramId, (a || 'muse-30b') as ProductKey);
         return;
       }
       case 'q': {
@@ -192,7 +194,7 @@ export function registerBot(bot: Bot, deps: BotDeps): void {
       }
       case 'dq': {
         if (!messageId) return stale();
-        const result = await flows.changeDraftQuantity(telegramId, messageId, Number(a));
+        const result = await flows.changeDraftQuantity(telegramId, messageId, a as ProductKey);
         if (!result.ok && result.reason === 'stale') return stale();
         await port.answer(queryId);
         return;
@@ -256,11 +258,15 @@ export function registerBot(bot: Bot, deps: BotDeps): void {
       }
       case 'pr': {
         await port.answer(queryId);
-        const quantity = Math.min(Math.max(Number(a) || 1, 1), deps.facts.maxQtyPerOrder);
-        const view = priceView(quantity, priceFor(quantity, deps.pricing).totalNgn, deps.facts);
+        const product = deps.catalogue?.find((p) => p.key === a) ?? deps.catalogue?.find((p) => p.key === 'muse-30b');
+        const view = priceView(1, priceFor(1, deps.pricing, product?.priceNgn).totalNgn, deps.facts, product);
         await reply(telegramId, view.text, view.keyboard);
         return;
       }
+      case 'cat':
+        await port.answer(queryId);
+        await flows.showCatalogue(telegramId, messageId);
+        return;
       case 'pf':
         // [see proof]: just the screenshots and what to do next, no "is it real" speech.
         await port.answer(queryId);

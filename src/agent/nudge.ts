@@ -67,6 +67,6 @@ export async function sendPaymentNudges(deps: NudgeDeps): Promise<number> {
 }
 
 export function nudgeTemplate({ quantity, totalNgn, minutesLeft }: { quantity: number; totalNgn: number; minutesLeft: number }): string {
-  const what = quantity === 1 ? 'your gemini pro link' : `your ${quantity} gemini pro links`;
+  const what = quantity === 1 ? 'your Muse token bundle' : `your ${quantity} Muse token bundles`;
   return `quick reminder, the payment for ${what} (${naira(totalNgn)}) is still open for about ${minutesLeft} minutes. tap pay below, or ask me anything.`;
 }
