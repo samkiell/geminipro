@@ -2,7 +2,7 @@
   "name": "geminipro",
   "version": "0.1.0",
   "private": true,
-  "description": "Telegram agent that sells Gemini Pro 18 month activation links",
+  "description": "samkiel subs Telegram shop for Muse token bundles",
   "type": "module",
   "packageManager": "pnpm@11.5.1",
   "engines": {

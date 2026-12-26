@@ -2,11 +2,10 @@
 // no em dashes. Prices and numbers are filled in by code.
 
 /** Sent before the proof album, word for word (Prompt C section 6). */
-export const PROOF_INTRO =
-  "yes, the offer is real. it is google's official 18 month ai pro offer with jio in india. samkiel gets the activation links through a supplier and resells them, so this shop is not run by google or jio. here are real activations from past buyers 👇";
+export const PROOF_INTRO = "samkiel subs sells Muse token bundles through a supplier. this shop is not run by Meta or Muse.";
 
 /** On the first photo of the proof album. */
-export const PROOF_CAPTION = 'real activations from past buyers, personal details hidden';
+export const PROOF_CAPTION = 'past buyer proof, personal details hidden';
 
 export const PROOF_MISSING =
   "proof screenshots are being added right now. tap below and support will show you on whatsapp, they're quick.";
@@ -15,14 +14,14 @@ export const PROOF_AFTER = 'want one? tap below.';
 
 export const GREETINGS = {
   en: [
-    'hi! i sell google ai pro 18 month links. want one? tap buy below.',
-    'hey, welcome! tap buy a link below, or ask me anything.',
-    'hello! looking for a gemini pro link? i can sort you out in a minute. tap below.',
+    'hi! i sell Muse token bundles. want one? tap choose bundle below.',
+    'hey, welcome! tap choose a bundle below, or ask me anything.',
+    'hello! looking for a Muse token bundle? i can sort you out in a minute. tap below.',
   ],
   pcm: [
-    'how far! i dey sell google ai pro 18 month link. tap buy below.',
-    'my person! you wan buy gemini pro link? tap below.',
-    'welcome! tap buy below, or ask me anything.',
+    'how far! i dey sell Muse token bundles. tap choose bundle below.',
+    'my person! you wan buy Muse token bundle? tap below.',
+    'welcome! tap choose bundle below, or ask me anything.',
   ],
 } as const;
 

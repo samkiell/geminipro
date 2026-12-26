@@ -49,9 +49,9 @@ export const OWNER: Record<OwnerTopic, readonly string[]> = {
     'email: hello@samkiel.dev',
   ],
   shop: [
-    "the product is google's 18 month ai pro offer from jio in india.",
-    'samkiel buys activation links in bulk from a supplier and resells them. the shop is not affiliated with google or jio.',
-    "activating moves the buyer's google account to google ai pro for 18 months from the activation date.",
+    'samkiel subs sells Muse token bundles: 1B, 2B, 10B and 30-31B.',
+    'delivery is a ready-made Muse account or OTP login from a supplier. the shop is not affiliated with Meta or Muse.',
+    'use VPN US/Canada, do not change account info or password, and save the delivery immediately. no warranty, no refund.',
     'problems are handled on whatsapp support. the refund and replacement rules are in /help under refunds and expiry.',
   ],
 };
@@ -64,7 +64,7 @@ export function ownerInfo(topic: OwnerTopic): string {
   return OWNER[topic].join('\n');
 }
 
-/** Normal web links (never activation links) shown as buttons with some answers. */
+/** Normal web links shown as buttons with some answers. */
 export const OWNER_LINKS = {
   portfolio: 'https://samkiel.dev',
   blog: 'https://blog.samkiel.dev',

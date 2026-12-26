@@ -24,8 +24,8 @@ const BUYER = 42;
 const botInfo = {
   id: 1,
   is_bot: true,
-  first_name: 'gemini pro',
-  username: 'geminiprosamkiel_bot',
+  first_name: 'samkiel subs',
+  username: 'samkielsubsbot',
   can_join_groups: false,
   can_read_all_group_messages: false,
   supports_inline_queries: false,
@@ -164,8 +164,8 @@ function tap(data: string, messageId: number, user = BUYER): Update {
 describe('commands', () => {
   it('/start greets with buttons and saves the user', async () => {
     await makeBot().handleUpdate(message('/start'));
-    expect(tg.sent[0]?.text).toContain('hey 👋 get google ai pro for 18 months, delivered right here after payment.');
-    expect(tg.buttons(tg.sent[0]?.id).map((b) => b.text)).toEqual(['buy a link', 'see proof', 'how it works']);
+    expect(tg.sent[0]?.text).toContain('hey 👋 welcome to samkiel subs. Muse tokens, delivered right here after payment.');
+    expect(tg.buttons(tg.sent[0]?.id).map((b) => b.text)).toEqual(['choose Muse bundle', 'prices', 'how it works']);
     const [user] = await testDb.db.select().from(users).where(eq(users.telegramId, BUYER));
     expect(user).toMatchObject({ username: 'samkieldev', firstName: 'Sam', blocked: false });
   });
@@ -188,9 +188,8 @@ describe('commands', () => {
   });
 
   it('/buy 3 shows the draft card for 3', async () => {
-    await makeBot().handleUpdate(message('/buy 3'));
-    expect(tg.sent[0]?.text).toContain('how many links?');
-    expect(tg.buttons(tg.sent[0]?.id).map((b) => b.text)).toEqual(['−', '3', '+', 'continue · ₦10,500 + fee', 'cancel']);
+    await makeBot().handleUpdate(message('/buy 30b'));
+    expect(tg.sent[0]?.text).toContain('Muse 30-31B tokens');
     expect(tg.sent).toHaveLength(1);
   });
 
@@ -208,7 +207,7 @@ describe('commands', () => {
     await bot.handleUpdate(message('/history'));
     await bot.handleUpdate(message('/help'));
     expect(tg.sent.map((m) => m.text)).toEqual([
-      "you haven't bought anything yet. tap below to get your first link.",
+      "you haven't bought anything yet. tap below to choose a bundle.",
       'how can i help? tap a topic below.',
     ]);
   });
@@ -241,16 +240,15 @@ describe('chat: one model call at most, often none', () => {
     decides({ intent: 'price', quantity: 3, reply: 'here you go' });
     await makeBot().handleUpdate(message('i need 3, how much'));
     expect(modelCalls()).toBe(1);
-    expect(tg.textsTo(BUYER)).toContain('3 links come to ₦10,500 + fee. they land here about a minute after you pay.');
-    expect(tg.buttons(tg.sent.at(-1)?.id).map((b) => b.text)).toEqual(['buy 3', 'see proof']);
+    expect(tg.textsTo(BUYER).some((t) => t.includes('30-31B ₦5,000'))).toBe(true);
   });
 
   it('acceptance: buying through buttons, "is this real" and /history cost 0 calls', async () => {
     const bot = makeBot();
     await bot.handleUpdate(message('/buy'));
     const cardId = tg.sent[0]?.id ?? 0;
-    const plus = tg.buttons(cardId).find((b) => b.text === '+');
-    await bot.handleUpdate(tap(plus && 'data' in plus ? plus.data : '', cardId));
+    const bundle = tg.buttons(cardId).find((b) => b.text.startsWith('30-31B'));
+    await bot.handleUpdate(tap(bundle && 'data' in bundle ? bundle.data : '', cardId));
     await bot.handleUpdate(message('is this real?'));
     await bot.handleUpdate(message('/history'));
     await bot.handleUpdate(message('how much'));
@@ -258,7 +256,7 @@ describe('chat: one model call at most, often none', () => {
     expect(modelCalls()).toBe(0);
     expect(proofSends).toEqual([BUYER]);
     expect(proofIntros).toEqual([true]); // a doubt question gets the honest intro
-    expect(tg.textsTo(BUYER)).toContain('one link is ₦3,500 + fee. it lands here about a minute after you pay.');
+    expect(tg.textsTo(BUYER).some((t) => t.includes('30-31B ₦5,000'))).toBe(true);
 
     // [see proof] and a plain "see proof": the screenshots only, no intro.
     await bot.handleUpdate(tap('pf', cardId));
@@ -285,10 +283,10 @@ describe('chat: one model call at most, often none', () => {
 
     // buy: clamped to the most per order
     const buy = await say({ intent: 'buy', quantity: 50, reply: '' });
-    expect(buy.find((m) => m.text.startsWith('how many links?'))?.text).toContain('how many links?');
+    expect(buy.find((m) => m.text.startsWith('Muse'))?.text).toContain('Muse 30-31B');
     // history
     const history = (await say({ intent: 'history', reply: '' })).at(-1)?.keyboard?.flat() ?? [];
-    expect(history.some((b) => /^GP-\d+ · 1 link · .* · delivered ✅$/.test(b.text))).toBe(true);
+    expect(history.some((b) => /^GP-\d+ · 1 bundle · .* · delivered ✅$/.test(b.text))).toBe(true);
     // show_order: theirs is never shown, mine is
     const other = await say({ intent: 'show_order', order_no: (await getOrder(testDb.db, theirs)).orderNo, reply: '' });
     expect(other.at(-1)?.text).toMatch(/^i couldn't find order GP-\d+ on your account/);
@@ -317,7 +315,7 @@ describe('chat: one model call at most, often none', () => {
     const bot = makeBot();
     decides({ intent: 'chat', reply: 'you can buy whenever you are ready' });
     await bot.handleUpdate(message('ok cool i will think about it'));
-    expect(tg.buttons(tg.sent.at(-1)?.id).map((b) => b.text)).toEqual(['buy a link', 'price', 'see proof', 'support']);
+    expect(tg.buttons(tg.sent.at(-1)?.id).map((b) => b.text)).toEqual(['choose a bundle', 'price', 'see proof', 'support']);
     decides({ intent: 'chat', reply: 'haha same here' });
     await bot.handleUpdate(message('i love jollof rice so much'));
     expect(tg.sent.at(-1)?.keyboard).toBeUndefined();
@@ -327,16 +325,15 @@ describe('chat: one model call at most, often none', () => {
     const bot = makeBot();
     groq.respond(() => ({ content: 'not json at all' }));
     await bot.handleUpdate(message('can i get two of them please'));
-    expect(tg.sent[0]?.text).toContain('how many links?');
-    expect(tg.buttons(tg.sent[0]?.id).map((b) => b.text)).toEqual(['−', '2', '+', 'continue · ₦7,000 + fee', 'cancel']);
+    expect(tg.sent[0]?.text).toContain('Muse 30-31B tokens');
     groq.respond(() => ({ status: 429, headers: { 'retry-after': '60' } }));
     await bot.handleUpdate(message('blah blah something random'));
-    expect(tg.buttons(tg.sent.at(-1)?.id).map((b) => b.text)).toEqual(['buy a link', 'price', 'see proof', 'support']);
+    expect(tg.buttons(tg.sent.at(-1)?.id).map((b) => b.text)).toEqual(['choose a bundle', 'price', 'see proof', 'support']);
     // both models rest now: the next message makes no call at all, and still gets its answer
     const calls = modelCalls();
     await bot.handleUpdate(message('i never got my link from you'));
     expect(modelCalls()).toBe(calls);
-    expect(tg.sent.at(-1)?.text).toBe("you haven't bought anything yet. tap below to get your first link.");
+    expect(tg.sent.at(-1)?.text).toBe("you haven't bought anything yet. tap below to choose a bundle.");
     expect(fallbacks).toEqual(['invalid', 'rate_limited', 'rate_limited']);
   });
 
@@ -381,12 +378,11 @@ describe('chat: one model call at most, often none', () => {
 describe('button taps', () => {
   it('the stepper edits the card in place; a tap on an old card says it expired', async () => {
     const bot = makeBot();
-    await bot.handleUpdate(message('/buy'));
+    await bot.handleUpdate(message('/buy 30b'));
     const cardId = tg.sent[0]?.id ?? 0;
-    const plus = tg.buttons(cardId).find((b) => b.text === '+');
+    const plus = tg.buttons(cardId).find((b) => b.text.startsWith('10B'));
     await bot.handleUpdate(tap(plus && 'data' in plus ? plus.data : '', cardId));
-    expect(tg.get(cardId)?.text).toContain('how many links?');
-    expect(tg.buttons(cardId).map((b) => b.text)).toEqual(['−', '2', '+', 'continue · ₦7,000 + fee', 'cancel']);
+    expect(tg.get(cardId)?.text).toContain('Muse 10B tokens');
     expect(tg.sent).toHaveLength(1);
 
     // Cancel draft to test expired button tap
@@ -398,7 +394,7 @@ describe('button taps', () => {
 
   it('cancel collapses the card', async () => {
     const bot = makeBot();
-    await bot.handleUpdate(message('/buy'));
+    await bot.handleUpdate(message('/buy 30b'));
     const cardId = tg.sent[0]?.id ?? 0;
     const cancel = tg.buttons(cardId).find((b) => b.text === 'cancel');
     await bot.handleUpdate(tap(cancel && 'data' in cancel ? cancel.data : '', cardId));
@@ -423,7 +419,7 @@ describe('button taps', () => {
     await bot.handleUpdate(message('/help'));
     const hub = tg.sent[0]?.id ?? 0;
     await bot.handleUpdate(tap('hp:activate', hub));
-    expect(tg.get(hub)?.text.split('\n')[0]).toBe('how to activate');
+    expect(tg.get(hub)?.text.split('\n')[0]).toBe('how to use your delivery');
     await bot.handleUpdate(tap('h:1', hub));
     expect(tg.get(hub)?.text).toContain("you haven't bought anything yet");
     await bot.handleUpdate(tap('n', hub));

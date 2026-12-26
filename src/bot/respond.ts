@@ -10,6 +10,7 @@ import type { Proof } from '../services/proof.js';
 import type { Flows } from './flows.js';
 import type { Keyboard } from './telegram.js';
 import { cb, priceView, supportButton, type UiFacts } from './views.js';
+import { productKeyFromText } from '../catalogue.js';
 
 // Carries out a decision (docs/ARCHITECTURE.md 5): from the model, the fast path, the cache or the
 // scripted fallback. The model only names an intent; code shows the cards, prices, orders and
@@ -44,7 +45,6 @@ export function effectiveIntent(d: Decision, userText: string): Decision['intent
 
 export function createResponder(deps: ResponderDeps) {
   const { flows, facts } = deps;
-  const clamp = (q: number | null) => Math.min(Math.max(Math.trunc(q ?? 1) || 1, 1), facts.maxQtyPerOrder);
 
 
   async function owner(turn: Turn, topic: OwnerTopic): Promise<string> {
@@ -60,14 +60,10 @@ export function createResponder(deps: ResponderDeps) {
     switch (effectiveIntent(d, turn.userText)) {
       case 'buy': {
         // UI intent: show only the card. Drop the model's reply (one response per action §1).
-        const quantity = clamp(d.quantity);
-        await flows.startBuy(id, quantity);
-        return `[showed the order card for ${quantity}]`;
-      }
+        const key = productKeyFromText(turn.userText) ?? 'muse-30b'; await flows.startBuy(id, key); return `[showed ${key} order card]`; }
       case 'price': {
         // UI intent: show only the price card.
-        const quantity = clamp(d.quantity);
-        const view = priceView(quantity, priceFor(quantity, deps.pricing).totalNgn, facts);
+        const view = priceView(1, priceFor(1, deps.pricing, 5000).totalNgn, facts);
         await deps.reply(id, view.text, view.keyboard);
         return view.text;
       }
@@ -133,9 +129,8 @@ export function createResponder(deps: ResponderDeps) {
   async function scripted(turn: Turn): Promise<string> {
     const action = scriptedTurn(turn.userText, { lang: turn.lang, facts, pick: deps.pick(turn.telegramId) });
     switch (action.kind) {
-      case 'buy':
-        await flows.startBuy(turn.telegramId, action.quantity);
-        return `[showed the order card for ${action.quantity}]`;
+      case 'buy': {
+        const key = productKeyFromText(turn.userText) ?? 'muse-30b'; await flows.startBuy(turn.telegramId, key); return `[showed ${key} order card]`; }
       case 'history':
         await flows.showHistory(turn.telegramId, 1);
         return '[showed their order history]';

@@ -172,8 +172,8 @@ describe('qualification and rewards', () => {
     expect(rewards[0]?.orderNo).toMatch(/^GP-\d+$/);
 
     const texts = tg.textsTo(REFERRER);
-    expect(texts).toContain('3 of 3 friends bought 🎉 your free link is on the way');
-    const delivery = texts.find((t) => t.startsWith('🎁 your free link'));
+    expect(texts).toContain('3 of 3 friends bought 🎉 your free Muse 1B bundle is on the way');
+    const delivery = texts.find((t) => t.startsWith('🎁 your free Muse bundle'));
     expect(delivery).toMatch(/<code>https:\/\/mock-reseller\.local\/activate\/[0-9a-f]+<\/code>/);
     // No paid-order checklist for a free link.
     expect(texts.some((t) => t.includes('payment received'))).toBe(false);
@@ -249,7 +249,7 @@ describe('qualification and rewards', () => {
     const page = await historyPage(testDb.db, REFERRER, 1);
     expect(page.orders).toHaveLength(1);
     const view = historyList({ ...page, page: 1 });
-    expect(view.keyboard?.[0]?.[0]?.text).toContain('free link 🎁');
+    expect(view.keyboard?.[0]?.[0]?.text).toContain('free bundle 🎁');
   });
 });
 
@@ -260,9 +260,9 @@ describe('/invite card', () => {
     const view = inviteView({ ...base, qualified: 2, earned: 0, capReached: false });
     expect(view.text).toBe(
       [
-        'invite 3 friends who buy a link and get 1 free link 🎁',
+        'invite 3 friends who buy and get a free Muse 1B bundle 🎁',
         'progress: ▰▰▱ 2 of 3 friends have bought',
-        'free links earned: 0',
+        'free bundles earned: 0',
         'your link, tap to copy:',
         '<code>https://t.me/geminiprosamkiel_bot?start=ref_bcdf</code>',
       ].join('\n'),
@@ -271,15 +271,15 @@ describe('/invite card', () => {
     const [share, orders] = view.keyboard ?? [];
     expect(share?.[0]).toEqual({
       text: 'share with friends',
-      url: `https://t.me/share/url?url=${encodeURIComponent(base.link)}&text=${encodeURIComponent('get google ai pro for 18 months, delivered on telegram 👇')}`,
+      url: `https://t.me/share/url?url=${encodeURIComponent(base.link)}&text=${encodeURIComponent('get Muse tokens from samkiel subs, delivered on telegram 👇')}`,
     });
     expect(orders?.[0]).toEqual({ text: 'my orders', data: 'h:1' });
   });
 
   it('starts a new cycle after each reward, and says so plainly at the cap', () => {
-    expect(inviteView({ ...base, qualified: 4, earned: 1, capReached: false }).text).toContain('progress: ▰▱▱ 1 of 3 friends have bought\nfree links earned: 1');
+    expect(inviteView({ ...base, qualified: 4, earned: 1, capReached: false }).text).toContain('progress: ▰▱▱ 1 of 3 friends have bought\nfree bundles earned: 1');
     const capped = inviteView({ ...base, qualified: 9, earned: 3, capReached: true }).text;
-    expect(capped).toContain("you've earned the most free links (3) 🎉");
+    expect(capped).toContain("you've earned the most free bundles (3) 🎉");
     expect(capped).not.toContain('progress');
   });
 

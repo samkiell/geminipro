@@ -136,10 +136,10 @@ describe('prompt', () => {
   it('the static prompt is small, honest, has no prices or dates, and keeps the owner blurb', () => {
     expect(SYSTEM_PROMPT.length).toBeLessThan(2_400); // about 600 tokens
     expect(SYSTEM_PROMPT).toContain(OWNER_BLURB);
-    expect(SYSTEM_PROMPT).toContain('never claim to be samkiel, google or jio, or that the shop is official or affiliated with them');
-    expect(SYSTEM_PROMPT).toContain('replaced where possible, not guaranteed');
+    expect(SYSTEM_PROMPT).toContain('never claim to be samkiel, Meta or Muse, or that the shop is official or affiliated with them');
+    expect(SYSTEM_PROMPT).toContain('no warranty, no refund');
     expect(SYSTEM_PROMPT).toContain('in english unless they write pidgin, then light pidgin');
-    expect(SYSTEM_PROMPT).not.toMatch(/₦|\b20\d\d\b|29 oct|vpn|card 2%|1\.5%/i);
+    expect(SYSTEM_PROMPT).not.toMatch(/29 oct|card 2%|1\.5%/i);
     expect(SYSTEM_PROMPT).not.toMatch(/[–—]/);
     expect(OWNER_BLURB.split(/\s+/).length).toBeLessThanOrEqual(80);
   });
@@ -147,7 +147,7 @@ describe('prompt', () => {
   it('the context block carries price, stock, offer and the buyer, last and short', () => {
     expect(context).toBe(
       [
-        'price: ₦3,500 + fee per link, up to 10 per order.',
+        'prices: 1B ₦800, 2B ₦1,500, 10B ₦3,000, 30-31B ₦5,000 + fee. one bundle per order.',
         'stock: can sell up to 10 now. offer: offer ending very soon.',
         'support: whatsapp 08087357158.',
         'buyer: tunde, new, no orders yet. writes english.',

@@ -28,8 +28,8 @@ const envSchema = z.object({
   TELEGRAM_BOT_USERNAME: z
     .string()
     .transform((s) => s.replace(/^@/, ''))
-    .pipe(z.string().regex(/^[A-Za-z0-9_]{5,32}$/, 'expected a bot username like geminiprosamkiel_bot'))
-    .default('geminiprosamkiel_bot'),
+    .pipe(z.string().regex(/^[A-Za-z0-9_]{5,32}$/, 'expected a bot username like samkielsubsbot'))
+    .default('samkielsubsbot'),
   // Telegram only allows A-Z, a-z, 0-9, _ and - in secret_token.
   TELEGRAM_WEBHOOK_SECRET: z
     .string()
@@ -55,9 +55,13 @@ const envSchema = z.object({
   FEE_PCT: z.coerce.number().min(0).lt(1, 'expected a fraction like 0.02').default(0.02),
   FEE_FLAT: int().min(0).default(0),
 
-  RESELLER_BASE_URL: z.url().default('https://api-geminipro.ignorelist.com/api/reseller/v1'),
+  RESELLER_BASE_URL: z.url().default('https://api.renqis.online/api/reseller/v1'),
   RESELLER_API_KEY: z.string(),
   RESELLER_PRODUCT_ID: int().positive(),
+  RESELLER_MUSE_1B_PRODUCT_ID: int().positive().optional(),
+  RESELLER_MUSE_2B_PRODUCT_ID: int().positive().optional(),
+  RESELLER_MUSE_10B_PRODUCT_ID: int().positive().optional(),
+  RESELLER_MUSE_30B_PRODUCT_ID: int().positive().optional(),
   RESELLER_MOCK: bool(false),
   // Used instead of RESELLER_BASE_URL when RESELLER_MOCK=true; the app runs the mock there itself.
   RESELLER_MOCK_URL: z.url().default('http://127.0.0.1:4010/api/reseller/v1'),
@@ -90,7 +94,7 @@ const envSchema = z.object({
   OWNER_NOTIFICATIONS_ENABLED: bool(false),
   ALERT_EMAIL: z.email().default('ezekiel.samuel@samkiel.tech'),
   // Resend sender: an address on a domain verified in Resend (samkiel.dev is).
-  ALERT_EMAIL_FROM: z.string().default('geminipro alerts <hello@samkiel.dev>'),
+  ALERT_EMAIL_FROM: z.string().default('samkiel subs alerts <hello@samkiel.dev>'),
   RESEND_API_KEY: z.string().optional(),
   NTFY_TOPIC: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/, 'expected an ntfy topic name (letters, digits, _ or -)'),
   // Optional: a self hosted ntfy server instead of https://ntfy.sh.
@@ -120,6 +124,11 @@ const envSchema = z.object({
       path: ['RESELLER_MOCK'],
       message: 'must be false with a live Bachs key, or buyers pay real money for mock links',
     });
+  }
+  if (!env.RESELLER_MOCK) {
+    for (const key of ['RESELLER_MUSE_1B_PRODUCT_ID','RESELLER_MUSE_2B_PRODUCT_ID','RESELLER_MUSE_10B_PRODUCT_ID','RESELLER_MUSE_30B_PRODUCT_ID'] as const) {
+      if (!env[key]) ctx.addIssue({ code: 'custom', path: [key], message: 'is required for live Muse catalogue; get it from GET /api/reseller/v1/products' });
+    }
   }
   if (!livePayments && !env.RESELLER_MOCK) {
     ctx.addIssue({

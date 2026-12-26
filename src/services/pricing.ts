@@ -26,11 +26,11 @@ export function pricingFromConfig(config: Config): PricingConfig {
   };
 }
 
-export function priceFor(quantity: number, pricing: PricingConfig): Price {
+export function priceFor(quantity: number, pricing: PricingConfig, unitPriceOverride?: number): Price {
   if (!Number.isInteger(quantity) || quantity < 1) {
     throw new RangeError(`quantity must be a positive whole number, got ${quantity}`);
   }
-  const { unitPriceNgn, grossUp, feePct, feeFlat } = pricing;
+  const { grossUp, feePct, feeFlat } = pricing; const unitPriceNgn = unitPriceOverride ?? pricing.unitPriceNgn;
   const baseNgn = unitPriceNgn * quantity;
   if (!grossUp) return { quantity, unitPriceNgn, baseNgn, feeNgn: 0, totalNgn: baseNgn };
 

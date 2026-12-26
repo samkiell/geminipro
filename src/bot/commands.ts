@@ -3,9 +3,9 @@
 
 export const BUYER_COMMANDS = [
   { command: 'start', description: 'restart the bot' },
-  { command: 'buy', description: 'get a gemini pro link' },
-  { command: 'history', description: 'your orders and links' },
-  { command: 'invite', description: 'invite friends, earn free links' },
+  { command: 'buy', description: 'choose a Muse bundle' },
+  { command: 'history', description: 'your orders' },
+  { command: 'invite', description: 'invite friends, earn free Muse' },
   { command: 'help', description: 'how it works and support' },
 ];
 

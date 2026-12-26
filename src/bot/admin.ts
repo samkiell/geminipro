@@ -249,7 +249,7 @@ export function registerAdmin(bot: Bot, deps: AdminDeps): void {
       links: open.map((i) => ({ number: i.idx + 1, link: i.activationLink as string, itemId: i.id })),
       mode: 'again',
       remaining: Math.max(0, order.quantity - items.filter((i) => i.idx < order.quantity).length),
-      facts: deps.facts,
+      facts: deps.facts, productLabel: order.productLabel, productKey: order.productKey,
     });
     try {
       for (const part of parts) await recordLinkMessage(db, part.itemIds, await port.send(order.telegramId, part));
@@ -280,7 +280,7 @@ export function registerAdmin(bot: Bot, deps: AdminDeps): void {
     const idempotencyKey = `${order.id}-r-${requestKey}`;
     let bought: { orderCode: string; value: string };
     try {
-      bought = await deps.reseller.createOrder(deps.productId, idempotencyKey);
+      bought = await deps.reseller.createOrder(order.supplierProductId ?? deps.productId, idempotencyKey);
     } catch (err) {
       return `could not buy a replacement: ${(err as Error).message}`;
     }
@@ -312,7 +312,7 @@ export function registerAdmin(bot: Bot, deps: AdminDeps): void {
       links: [{ number: item.idx + 1, link: bought.value, itemId: item.id }],
       mode: 'replacement',
       remaining: 0,
-      facts: deps.facts,
+      facts: deps.facts, productLabel: order.productLabel, productKey: order.productKey,
     });
     try {
       if (message) await recordLinkMessage(db, message.itemIds, await port.send(order.telegramId, message));
@@ -347,7 +347,7 @@ export function registerAdmin(bot: Bot, deps: AdminDeps): void {
 
   async function changeOffer(text: string): Promise<string> {
     if (!text) return `offer line: "${await getOfferText(db)}"\nchange it with /offertext <text> (no dates).`;
-    if (DATE_LIKE.test(text)) return 'the offer line must not contain a date. try something like "last 30 links left".';
+    if (DATE_LIKE.test(text)) return 'the offer line must not contain a date. try something like "last 30 bundles left".';
     await setOfferText(db, text.toLowerCase());
     return `offer line is now: "${await getOfferText(db)}"`;
   }

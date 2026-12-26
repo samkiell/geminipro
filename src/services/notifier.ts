@@ -95,7 +95,7 @@ export function createNotifier(deps: NotifierDeps): Notify & { settled: () => Pr
       body: JSON.stringify({
         from: deps.alertEmailFrom,
         to: [deps.alertEmail],
-        subject: `[geminipro] ${alert.title}`,
+        subject: `[samkiel subs] ${alert.title}`,
         text,
       }),
       signal: AbortSignal.timeout(TIMEOUT_MS),
@@ -111,7 +111,7 @@ export function createNotifier(deps: NotifierDeps): Notify & { settled: () => Pr
     const res = await doFetch(`${deps.ntfyServer ?? 'https://ntfy.sh'}/${deps.ntfyTopic}`, {
       method: 'POST',
       headers: {
-        Title: `geminipro: ${alert.title}`.replace(/[^\x20-\x7e]/g, ''),
+        Title: `samkiel subs: ${alert.title}`.replace(/[^\x20-\x7e]/g, ''),
         Priority: NTFY_PRIORITY[alert.level],
         Tags: alert.level === 'critical' ? 'rotating_light' : alert.level === 'warning' ? 'warning' : 'information_source',
       },

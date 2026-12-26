@@ -31,6 +31,7 @@ import { sendActivationReminders } from './services/reminders.js';
 import { createResellerClient } from './services/reseller.js';
 import { getSetting, isPaused, setOperatorPause, setSetting } from './services/settings.js';
 import { createLogger, type Logger } from './util/logger.js';
+import { catalogueFromConfig } from './catalogue.js';
 import { withTimeout } from './util/time.js';
 
 /** settings key set by the live shop (production with a live Bachs key) on its database. */
@@ -134,10 +135,12 @@ async function main(): Promise<void> {
   );
   const reseller = createResellerClient(config, logger);
   const pricing = pricingFromConfig(config);
+  const catalogue = catalogueFromConfig(config);
   const referral: ReferralConfig = {
     threshold: config.REFERRAL_THRESHOLD,
     maxRewards: config.REFERRAL_MAX_REWARDS,
     botUsername: config.TELEGRAM_BOT_USERNAME,
+    rewardSupplierProductId: catalogue.find((p) => p.key === 'muse-1b')?.supplierProductId,
   };
 
   const flows = createFlows({
@@ -156,6 +159,7 @@ async function main(): Promise<void> {
     adminUserIds: config.ADMIN_TELEGRAM_IDS,
     paymentWindowMinutes: config.BACHS_SESSION_TTL_MINUTES,
     referral,
+    catalogue,
   });
   const fulfilment = createFulfilment({
     db,
@@ -215,6 +219,7 @@ async function main(): Promise<void> {
     flows,
     facts,
     pricing,
+    catalogue,
     brain,
     proof,
     usage,

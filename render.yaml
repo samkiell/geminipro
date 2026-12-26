@@ -2,7 +2,7 @@
 # Render dashboard, never here. See README "Deploy" and docs/ARCHITECTURE.md section 10.
 services:
   - type: web
-    name: geminipro
+    name: samkiel-subs
     runtime: node
     plan: free
     region: frankfurt
@@ -21,7 +21,7 @@ services:
       - key: TELEGRAM_BOT_TOKEN
         sync: false
       - key: TELEGRAM_BOT_USERNAME
-        value: geminiprosamkiel_bot
+        value: samkielsubsbot
       - key: TELEGRAM_WEBHOOK_SECRET
         sync: false
       - key: ADMIN_TELEGRAM_IDS
@@ -40,9 +40,19 @@ services:
         value: "0"
       - key: RESELLER_API_KEY
         sync: false
+      - key: RESELLER_BASE_URL
+        value: https://api.renqis.online/api/reseller/v1
       - key: RESELLER_PRODUCT_ID
         value: "1"
-      # true with a sk_sandbox_ key (mock links, no real money), false with sk_live_. The app refuses any other pair.
+      - key: RESELLER_MUSE_1B_PRODUCT_ID
+        sync: false
+      - key: RESELLER_MUSE_2B_PRODUCT_ID
+        sync: false
+      - key: RESELLER_MUSE_10B_PRODUCT_ID
+        sync: false
+      - key: RESELLER_MUSE_30B_PRODUCT_ID
+        sync: false
+      # true with a sk_sandbox_ key (mock delivery, no real money), false with sk_live_. The app refuses any other pair.
       - key: RESELLER_MOCK
         sync: false
       - key: GROQ_API_KEY

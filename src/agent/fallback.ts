@@ -1,4 +1,4 @@
-import { cb, naira, supportUrl, type UiFacts } from '../bot/views.js';
+import { cb, supportUrl, type UiFacts } from '../bot/views.js';
 import type { Keyboard } from '../bot/telegram.js';
 import type { HelpPage } from '../content/help.js';
 import { OWNER_LINKS } from '../knowledge/owner.js';
@@ -51,7 +51,7 @@ export function quantityIn(text: string): number | undefined {
 export function fallbackButtons(facts: UiFacts): Keyboard {
   return [
     [
-      { text: 'buy a link', data: cb.buy(1) },
+      { text: 'choose a bundle', data: cb.buy(1) },
       { text: 'price', data: cb.price(1) },
     ],
     [
@@ -89,8 +89,7 @@ export function scriptedTurn(userText: string, c: ScriptedContext): ScriptedActi
   const t = userText.toLowerCase().trim();
   const pick = c.pick ?? random;
   const pcm = c.lang === 'pcm';
-  const price = naira(c.facts.unitPriceNgn);
-  const support = { text: 'whatsapp support', url: supportUrl(c.facts.supportIntl) };
+    const support = { text: 'whatsapp support', url: supportUrl(c.facts.supportIntl) };
   const MENU = fallbackButtons(c.facts);
 
   const orderNo = /\bgp-?\s?(\d{3,7})\b/.exec(t);
@@ -147,29 +146,13 @@ export function scriptedTurn(userText: string, c: ScriptedContext): ScriptedActi
   if (wantsToBuy) return { kind: 'buy', quantity: quantity ?? 1 };
 
   if (/(how much|price|cost|amount|naira|₦|hw much|wetin be (the )?price|how far (the )?price)/.test(t)) {
-    const q = quantity && quantity > 1 && quantity <= c.facts.maxQtyPerOrder ? quantity : undefined;
-    const fee = 'plus a small payment fee at checkout';
-    const text = q
-      ? pcm
-        ? `${q} links na ${naira(q * c.facts.unitPriceNgn)}, plus small fee for checkout. tap below make you buy.`
-        : `${q} links come to ${naira(q * c.facts.unitPriceNgn)}, ${fee}. tap below to buy.`
-      : pick(
-          pcm
-            ? [`na ${price} per link, plus small fee for checkout. tap below make you buy.`, `one link na ${price}. how many you want?`]
-            : [
-                `it's ${price} per link, ${fee}. tap below to buy.`,
-                `one link is ${price}, ${fee}. how many do you need?`,
-                `${price} per link, ${fee}. send /buy 3 for three, or tap below.`,
-              ],
-        );
-    return {
-      kind: 'reply',
-      text,
-      keyboard: [[{ text: 'buy 1', data: cb.buy(1) }, ...(q ? [{ text: `buy ${q}`, data: cb.buy(q) }] : [])]],
-    };
+    const text = pcm
+      ? 'Muse bundles na 1B ₦800, 2B ₦1,500, 10B ₦3,000, 30-31B ₦5,000, plus small checkout fee. tap below choose one.'
+      : 'Muse bundles are 1B ₦800, 2B ₦1,500, 10B ₦3,000 and 30-31B ₦5,000, plus a small checkout fee. tap below to choose one.';
+    return { kind: 'reply', text, keyboard: [[{ text: 'choose bundle', data: cb.catalogue }]] };
   }
 
-  if (/(what (do|will) i get|what is (it|this|gemini pro|google ai pro)|features|benefits|what does it (do|include|come with)|how long)/.test(t)) {
+  if (/(what (do|will) i get|what is (it|this|Muse|Muse tokens)|features|benefits|what does it (do|include|come with)|how long)/.test(t)) {
     return { kind: 'help', page: 'get' };
   }
   if (/(how (does|do) (it|this|i) (work|buy)|how it works|how do i (buy|pay)|how to buy)/.test(t)) return { kind: 'help', page: 'how' };
@@ -192,7 +175,7 @@ export function scriptedTurn(userText: string, c: ScriptedContext): ScriptedActi
       text: pick(
         pcm
           ? ['no wahala! enjoy am.', 'anytime my person!', 'you welcome! holla if you need anything.']
-          : ["you're welcome! enjoy google ai pro.", 'anytime! shout if you need anything else.', 'glad to help 🙌'],
+          : ["you're welcome! enjoy Muse tokens.", 'anytime! shout if you need anything else.', 'glad to help 🙌'],
       ),
     };
   }
@@ -203,14 +186,14 @@ export function scriptedTurn(userText: string, c: ScriptedContext): ScriptedActi
       text: pick(
         pcm
           ? [
-              'how far! i dey sell google ai pro 18 month link. you want one?',
-              'hello, welcome! tap buy below, or ask me anything.',
-              'my person! you wan buy gemini pro link? tap below.',
+              'how far! i dey sell Muse token bundles. you want one?',
+              'hello, welcome! tap choose bundle below, or ask me anything.',
+              'my person! you wan buy Muse token bundle? tap below.',
             ]
           : [
-              'hi! i sell google ai pro 18 month links. want one?',
-              'hey, welcome! tap buy a link below, or ask me anything.',
-              'hello! looking for a gemini pro link? i can sort you out in a minute.',
+              'hi! i sell Muse token bundles. want one?',
+              'hey, welcome! tap choose a bundle below, or ask me anything.',
+              'hello! looking for a Muse token bundle? i can sort you out in a minute.',
               "hi there, i'm samkiel's shop assistant. tap below to buy or see how it works.",
             ],
       ),
@@ -225,25 +208,25 @@ export function scriptedTurn(userText: string, c: ScriptedContext): ScriptedActi
     text: pick(
       pcm
         ? [
-            'i fit help you buy google ai pro 18 month link. tap buy below or send /buy.',
-            'you wan gemini pro link? tap below, e no go take time.',
-            'i no too understand, but i fit sell you link sharp sharp. tap below.',
+            'i fit help you buy Muse token bundles. tap choose bundle below or send /buy.',
+            'you wan Muse token bundle? tap below, e no go take time.',
+            'i no too understand, but i fit sell you Muse bundle sharp sharp. tap below.',
             'use /buy to buy, /history to see your orders, /help if you need help.',
-            'na gemini pro link i dey sell. tap below make we start.',
-            `one link na ${price}. tap below make you buy, or send /help.`,
+            'na Muse token bundle i dey sell. tap below make we start.',
+            '30-31B na ₦5,000 plus fee. tap below make you buy, or send /help.',
           ]
         : [
-            'i can help you buy a google ai pro 18 month link. tap buy a link below, or send /buy.',
-            'want a gemini pro link? tap below, or send /buy 3 if you need three.',
-            "not sure what you mean, but i can sell you a google ai pro link in a minute. tap below.",
+            'i can help you buy a Muse token bundles. tap choose a bundle below, or send /buy.',
+            'want a Muse token bundle? tap below, or send /buy 30b for 30-31B.',
+            "not sure what you mean, but i can sell you a Muse token bundle in a minute. tap below.",
             'you can buy with /buy, see your orders with /history, or get help with /help.',
-            "i'm the gemini pro link shop. tap buy a link, or ask about price, activation or your order.",
-            "here's what i can do: sell you a link, show your orders, or explain how it works. tap below.",
-            `need a google ai pro link? it's ${price} each. tap below to start.`,
-            "i'm best at selling gemini pro links 🙂 tap below, or send /help for how it works.",
-            'quick menu below: buy a link, check your orders, or see how it works.',
-            'want 18 months of google ai pro? tap buy a link below.',
-            "send /buy to get a link, /history for your orders, or /help if you're stuck.",
+            "i'm the Muse token bundle shop. tap choose a bundle, or ask about price, delivery or your order.",
+            "here's what i can do: sell you a Muse bundle, show your orders, or explain how it works. tap below.",
+            'need a Muse token bundle? bundles start at ₦800 plus fee. tap below to start.',
+            "i'm best at selling Muse token bundles 🙂 tap below, or send /help for how it works.",
+            'quick menu below: choose a bundle, check your orders, or see how it works.',
+            'want Muse tokens? tap choose a bundle below.',
+            "send /buy to choose a bundle, /history for your orders, or /help if you're stuck.",
           ],
     ),
     keyboard: MENU,

@@ -58,9 +58,9 @@ describe('summary card', () => {
     const card = summaryCard({ order, maxQuantity: 5, offerText: DEFAULT_OFFER_TEXT, facts });
     expect(card.text).toBe(
       [
-        'how many links?',
+        'Muse tokens',
         '\u20a63,500 each + fee',
-        '\u26a0\ufe0f no refund if a link expires before you activate it',
+        'use VPN US/Canada. do not change account info or password. no warranty, no refund.',
         '\ud83d\udd25 offer ending very soon',
       ].join('\n'),
     );
@@ -92,18 +92,18 @@ describe('summary card', () => {
       facts: { ...facts, grossUp: true },
     });
     // §1: simplified copy deck, no fee breakdown line in draft card.
-    expect(card.text).toContain('how many links?');
+    expect(card.text).toContain('Muse tokens');
     expect(card.text).toContain('\u20a63,500 each + fee');
     // Direct pay button since order has checkoutUrl.
     expect(card.keyboard?.[1]?.[0]?.text).toBe('pay \u00b7 \u20a63,572');
   });
 
   it('becomes paid, then delivered, in the same message with no buttons', () => {
-    expect(summaryResolved(order, 'getting')).toEqual({ text: 'order GP-1042 \u00b7 2 links\n\u2705 paid, getting your links\u2026' });
-    expect(summaryResolved(order, 'delivered')).toEqual({ text: 'order GP-1042 \u00b7 2 links\n\ud83c\udf89 delivered' });
-    expect(summaryResolved({ ...order, quantity: 1 }, 'getting').text).toBe('order GP-1042 \u00b7 1 link\n\u2705 paid, getting your link\u2026');
+    expect(summaryResolved(order, 'getting')).toEqual({ text: 'order GP-1042 \u00b7 2 bundles\n\u2705 paid, getting your bundles\u2026' });
+    expect(summaryResolved(order, 'delivered')).toEqual({ text: 'order GP-1042 \u00b7 2 bundles\n\ud83c\udf89 delivered' });
+    expect(summaryResolved({ ...order, quantity: 1 }, 'getting').text).toBe('order GP-1042 \u00b7 1 bundle\n\u2705 paid, getting your bundle\u2026');
     expect(summaryResolved(order, 'expired').text).toBe(
-      'expired \u231b send /buy to start again. if you already paid, wait a minute, your link will still arrive.',
+      'expired \u231b send /buy to start again. if you already paid, wait a minute, your delivery will still arrive.',
     );
     expect(summaryResolved(order, 'cancelled').text).toBe('cancelled');
     expect(summaryResolved(order, 'held').keyboard).toBeUndefined();
@@ -118,18 +118,18 @@ describe('status message', () => {
         '✅ order created',
         '⏳ waiting for payment',
         '⬜ payment received',
-        '⬜ getting your links',
+        '⬜ getting your bundles',
         '⬜ delivered',
         'pay within 15 minutes.',
       ].join('\n'),
     );
-    expect(renderStatus(statusOrder('fulfilling'), facts).text).toContain('✅ payment received\n⏳ getting your links\n⬜ delivered');
+    expect(renderStatus(statusOrder('fulfilling'), facts).text).toContain('✅ payment received\n⏳ getting your bundles\n⬜ delivered');
   });
 
   it('the delivered state is the receipt, in WAT', () => {
     const text = renderStatus(statusOrder('delivered'), facts).text;
     expect(text).toContain('✅ delivered');
-    expect(text).toContain('receipt: 2 links · ₦7,000 paid + fee');
+    expect(text).toContain('receipt: 2 bundles · ₦7,000 paid + fee');
     expect(text).toContain('paid 26 oct, 2:05pm wat');
   });
 
@@ -142,7 +142,7 @@ describe('status message', () => {
         expect(message.keyboard).toBeUndefined();
       }
     }
-    expect(renderStatus(statusOrder('partial'), facts).text).toContain('some links are ready, the rest are being sorted');
+    expect(renderStatus(statusOrder('partial'), facts).text).toContain('part of your delivery is ready, the rest is being sorted');
     expect(renderStatus(statusOrder('needs_attention'), facts).text).toContain('needs a quick check by support');
     expect(renderStatus(statusOrder('needs_attention', false), facts).text).toContain("we're checking your payment");
     expect(renderStatus(statusOrder('expired', false), facts).text).toContain('payment window closed');
@@ -166,8 +166,8 @@ describe('links messages', () => {
         '🎉 order GP-1042 delivered',
         '🔑 tap to copy:',
         '<code>https://one.google.com/x</code>',
-        "paste it in the browser where you're signed in to the google account you want it on, then activate.",
-        '⚠️ expires soon. no refund if it expires before you activate it.',
+        'save this delivery now. do not share it.',
+        '⚠️ activate right away.',
       ].join('\n'),
     );
     expect(message?.keyboard).toEqual([
@@ -188,7 +188,7 @@ describe('links messages', () => {
       facts,
       isReward: true,
     });
-    expect(message?.text).toContain('🎁 your free link');
+    expect(message?.text).toContain('🎁 your free Muse bundle');
     expect(message?.text).toContain('<code>https://one.google.com/free</code>');
   });
 
@@ -206,7 +206,7 @@ describe('links messages', () => {
     });
     expect(message?.text).toContain('🔑 link 1 of 3, tap to copy:\n<code>https://a.test/1?x=1&amp;y=2</code>');
     expect(message?.text).toContain('🔑 link 3 of 3, tap to copy:\n<code>https://a.test/&lt;3&gt;</code>');
-    expect(message?.text).toContain("the other link is being sorted, we'll send it here.");
+    expect(message?.text).toContain("the other delivery is being sorted, we'll send it here.");
     expect(message?.text.replace(/<code>[^<]*<\/code>/g, '')).not.toMatch(/https?:\/\//);
   });
 
@@ -226,7 +226,7 @@ describe('links messages', () => {
     expect(message?.text).toContain('link 1 of 3: activated ✅ 26 oct, closed');
     expect(message?.text).not.toContain('https://a.test/1');
     expect(message?.text).toContain('🔑 link 2 of 3, tap to copy:\n<code>https://a.test/2</code>');
-    expect(message?.text).toContain("once a link is activated, tap its ✅ below and i'll close it here.");
+    expect(message?.text).toContain("save this delivery now. do not share it.");
     expect(message?.keyboard).toEqual([
       [
         { text: '\u2705 link 2 activated', data: 'v:item-2' },
@@ -242,7 +242,7 @@ describe('links messages', () => {
 
   it('a lone link has one button, and once activated the message says so', () => {
     const open = linksMessages({ orderNo: 'GP-7', quantity: 1, links: [{ number: 1, link: 'https://a.test/x', itemId: 'i' }], mode: 'first', remaining: 0, facts });
-    expect(open[0]?.text).toContain("once it's activated, tap ✅ below and i'll close it here.");
+    expect(open[0]?.text).toContain("once saved, tap ✅ below and i'll close it here.");
     expect(open[0]?.keyboard?.[0]).toEqual([{ text: "✅ i've activated it", data: 'v:i' }]);
 
     const closed = linksMessages({
@@ -253,7 +253,7 @@ describe('links messages', () => {
       remaining: 0,
       facts,
     });
-    expect(closed[0]?.text).toBe('order GP-7\nthis link is activated ✅\nactivated ✅ 26 oct, closed.\nenjoy google ai pro!');
+    expect(closed[0]?.text).toBe('order GP-7\nthis delivery is saved and closed ✅\nactivated ✅ 26 oct, closed.\nenjoy your Muse tokens!');
     expect(closed[0]?.keyboard?.flat().map((b) => b.text)).toEqual(['need help', 'invite & earn \ud83c\udf81']);
     expect(activationConfirm('i', undefined)).toEqual([
       [{ text: 'yes, it is activated. close it', data: 'v:y:i' }],
@@ -263,7 +263,7 @@ describe('links messages', () => {
 
   it('replacement links are named as such', () => {
     const [message] = linksMessages({ orderNo: 'GP-7', quantity: 1, links: [{ number: 2, link: 'https://a.test/r', itemId: 'r' }], mode: 'replacement', remaining: 0, facts });
-    expect(message?.text).toContain('replacement for order GP-7 ✅\nyour link, tap to copy:\n🔑 replacement link, tap to copy:\n<code>https://a.test/r</code>');
+    expect(message?.text).toContain('replacement for order GP-7 ✅\nyour delivery, tap to copy:\n🔑 replacement link, tap to copy:\n<code>https://a.test/r</code>');
     expect(message?.keyboard?.[0]).toEqual([{ text: '✅ replacement link activated', data: 'v:r' }]);
   });
 
@@ -288,7 +288,7 @@ describe('history and order card', () => {
 
   it('lists orders as buttons with prev and next', () => {
     const view = historyList({ orders: rows, page: 2, hasNext: true });
-    expect(view.keyboard?.[0]).toEqual([{ text: 'GP-1040 · 1 link · 26 oct · delivered ✅', data: `o:${rows[0]?.id}:2` }]);
+    expect(view.keyboard?.[0]).toEqual([{ text: 'GP-1040 · 1 bundle · 26 oct · delivered ✅', data: `o:${rows[0]?.id}:2` }]);
     expect(view.keyboard?.at(-1)).toEqual([
       { text: '‹ newer', data: 'h:1' },
       { text: 'older ›', data: 'h:3' },
@@ -297,24 +297,24 @@ describe('history and order card', () => {
 
   it('empty history offers to buy', () => {
     expect(historyList({ orders: [], page: 1, hasNext: false })).toEqual({
-      text: "you haven't bought anything yet. tap below to get your first link.",
-      keyboard: [[{ text: 'buy now', data: 'b:1' }]],
+      text: "you haven't bought anything yet. tap below to choose a bundle.",
+      keyboard: [[{ text: 'choose bundle', data: 'cat' }]],
     });
   });
 
   it('the order card offers links only while some are still open', () => {
     const base = { ...statusOrder('delivered'), id: order.id, checkoutUrl: null };
     const withLinks = orderCard({ order: base, page: 2, openLinks: 1, facts });
-    expect(withLinks.keyboard?.flat().map((b) => b.text)).toEqual(['show my links', 'need help on whatsapp', '‹ back to my orders']);
+    expect(withLinks.keyboard?.flat().map((b) => b.text)).toEqual(['show my delivery', 'need help on whatsapp', '‹ back to my orders']);
     expect(withLinks.keyboard?.at(-1)?.[0]).toEqual({ text: '‹ back to my orders', data: 'h:2' });
     const allClosed = orderCard({ order: base, page: 1, openLinks: 0, activatedLinks: 2, facts });
-    expect(allClosed.keyboard?.flat().map((b) => b.text)).not.toContain('show my links');
-    expect(allClosed.text).toContain('activated: 2 links ✅ (closed)');
+    expect(allClosed.keyboard?.flat().map((b) => b.text)).not.toContain('show my delivery');
+    expect(allClosed.text).toContain('activated: 2 bundles ✅ (closed)');
   });
 
   it('a fully activated order says so in history', () => {
     const view = historyList({ orders: [{ ...rows[0]!, activatedConfirmedAt: new Date() }], page: 1, hasNext: false });
-    expect(view.keyboard?.[0]?.[0]?.text).toBe('GP-1040 · 1 link · 26 oct · activated ✅');
+    expect(view.keyboard?.[0]?.[0]?.text).toBe('GP-1040 · 1 bundle · 26 oct · activated ✅');
   });
 });
 
@@ -342,9 +342,9 @@ describe('help, start, support, reminder', () => {
   });
 
   it('the policy says replacements are not guaranteed and unused links are not refunded', () => {
-    expect(POLICY_TEXT).toContain('replace them where possible, as soon as you report it, but a replacement is not guaranteed');
-    expect(POLICY_TEXT).toContain('links left to expire unused are not refunded');
-    expect(helpView('policy', facts, 'x').text).not.toMatch(/vpn/i);
+    expect(POLICY_TEXT).toContain('no warranty, no refund');
+    expect(POLICY_TEXT).toContain('VPN US/Canada');
+    expect(helpView('policy', facts, 'x').text).toMatch(/vpn/i);
   });
 
   it('support links open whatsapp with the order number filled in', () => {
@@ -356,7 +356,7 @@ describe('help, start, support, reminder', () => {
 
   it('the activation reminder asks with two buttons', () => {
     expect(reminderMessage({ id: order.id, orderNo: 'GP-1042', quantity: 1 })).toEqual({
-      text: "did you activate your link? order GP-1042\nif yes, tap below and i'll close it here.",
+      text: "did you save your Muse delivery? order GP-1042\nif yes, tap below and i'll close it here.",
       keyboard: [
         [
           { text: 'yes, activated ✅', data: `a:y:${order.id}` },

@@ -53,7 +53,7 @@ describe('proof screenshots', () => {
     expect(await p.send(42)).toBe('sent');
     expect(tg.sent[0]?.text).toBe(PROOF_INTRO);
     expect(PROOF_INTRO).toBe(
-      "yes, the offer is real. it is google's official 18 month ai pro offer with jio in india. samkiel gets the activation links through a supplier and resells them, so this shop is not run by google or jio. here are real activations from past buyers 👇",
+      "samkiel subs sells Muse token bundles through a supplier. this shop is not run by Meta or Muse.",
     );
     expect(tg.albums[0]).toEqual({ chatId: 42, photos: [{ path: join(dir, 'a.jpg') }, { path: join(dir, 'b.jpg') }], caption: PROOF_CAPTION });
     expect(tg.buttons(tg.sent.at(-1)?.id).map((b) => b.text)).toEqual(['buy now', 'whatsapp support']);

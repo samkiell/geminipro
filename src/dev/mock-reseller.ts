@@ -77,7 +77,7 @@ function orderJson(order: MockOrder) {
   return {
     orderCode: order.orderCode,
     productId: order.productId,
-    name: 'Gemini Pro 18 Months',
+    name: order.productId >= 101 ? 'Muse AI tokens' : 'Gemini Pro 18 Months',
     quantity: 1,
     status: order.status,
     total: usd(order.totalCents),
@@ -124,14 +124,17 @@ export function buildMockReseller(options: MockResellerOptions = {}) {
     }
   });
 
-  function productJson() {
+  const catalogue = new Map([[101,{name:'Muse AI 1 Billion Tokens',priceCents:21}],[102,{name:'Muse AI 2 Billion Tokens',priceCents:45}],[103,{name:'Muse AI 10 Billion Tokens',priceCents:105}],[104,{name:'Muse AI 30-31 Billion Tokens',priceCents:146}]]);
+  function productName(id:number){return catalogue.get(id)?.name ?? 'Gemini Pro 18 Months';}
+  function productPrice(id:number){return catalogue.get(id)?.priceCents ?? state.priceCents;}
+  function productJson(id = state.productId) {
     return {
-      id: state.productId,
-      productId: state.productId,
-      name: 'Gemini Pro 18 Months',
-      title: 'Gemini Pro 18 Months',
+      id,
+      productId: id,
+      name: productName(id),
+      title: productName(id),
       description: 'mock product',
-      price: usd(state.priceCents),
+      price: usd(productPrice(id)),
       currency: 'USD',
       stock: state.stock,
       inStock: state.stock > 0,
@@ -145,17 +148,17 @@ export function buildMockReseller(options: MockResellerOptions = {}) {
     if (order.pollsLeft <= 0) order.status = 'completed';
   }
 
-  function createOrder(idempotencyKey: string | undefined, status: MockOrder['status']): MockOrder {
+  function createOrder(idempotencyKey: string | undefined, status: MockOrder['status'], productId = state.productId): MockOrder {
     state.stock -= 1;
-    state.balanceCents -= state.priceCents;
+    state.balanceCents -= productPrice(productId);
     const orderCode = `rs_${randomBytes(8).toString('hex')}`;
     const order: MockOrder = {
       orderCode,
       idempotencyKey,
-      productId: state.productId,
+      productId,
       status,
-      value: `https://mock-reseller.local/activate/${randomBytes(12).toString('hex')}`,
-      totalCents: state.priceCents,
+      value: productId >= 101 ? `mock-muse-account-${productId}@example.com | mock-password | OTP https://mock-reseller.local/otp/${randomBytes(8).toString('hex')}` : `https://mock-reseller.local/activate/${randomBytes(12).toString('hex')}`,
+      totalCents: productPrice(productId),
       pollsLeft: status === 'pending' ? state.pendingPolls : 0,
       createdAt: new Date().toISOString(),
     };
@@ -177,13 +180,13 @@ export function buildMockReseller(options: MockResellerOptions = {}) {
     currency: 'USD',
   }));
 
-  app.get(`${PREFIX}/products`, async () => ({ ok: true, products: [productJson()] }));
+  app.get(`${PREFIX}/products`, async () => ({ ok: true, products: [productJson(), ...[101,102,103,104].map((id)=>productJson(id))] }));
 
   app.get<{ Params: { id: string } }>(`${PREFIX}/products/:id`, async (req, reply) => {
-    if (Number(req.params.id) !== state.productId) {
+    if (Number(req.params.id) !== state.productId && !catalogue.has(Number(req.params.id))) {
       return sendError(reply, 404, 'product_not_found', 'Product was not found or is not available.');
     }
-    return { ok: true, product: productJson() };
+    return { ok: true, product: productJson(Number(req.params.id)) };
   });
 
   app.get(`${PREFIX}/orders`, async () => ({
@@ -210,7 +213,7 @@ export function buildMockReseller(options: MockResellerOptions = {}) {
     const { productId, quantity } = req.body ?? {};
     if (!Number.isInteger(productId)) return sendError(reply, 400, 'invalid_product_id', 'Invalid productId.');
     if (quantity !== 1) return sendError(reply, 400, 'invalid_quantity', 'This mock only sells quantity 1.');
-    if (productId !== state.productId) {
+    if (productId !== state.productId && !catalogue.has(productId as number)) {
       return sendError(reply, 404, 'product_not_found', 'Product was not found or is not available.');
     }
 
@@ -235,10 +238,10 @@ export function buildMockReseller(options: MockResellerOptions = {}) {
       const failure = state.failingItems.get(itemNumber);
       if (failure) return sendError(reply, ERROR_STATUS[failure], failure, `Simulated ${failure}.`);
       if (state.stock <= 0) return sendError(reply, 409, 'out_of_stock', 'Product is out of stock.');
-      if (state.balanceCents < state.priceCents) {
+      if (state.balanceCents < productPrice(productId as number)) {
         return sendError(reply, 402, 'insufficient_funds', 'Insufficient balance.');
       }
-      order = createOrder(key, fault === 'pending' ? 'pending' : 'completed');
+      order = createOrder(key, fault === 'pending' ? 'pending' : 'completed', productId as number);
     }
 
     if (fault === 'timeout') {
