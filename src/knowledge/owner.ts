@@ -49,7 +49,7 @@ export const OWNER: Record<OwnerTopic, readonly string[]> = {
     'email: hello@samkiel.dev',
   ],
   shop: [
-    'samkiel subs sells Muse token bundles: 1B, 2B, 10B and 30-31B.',
+    'samkiel subs sells Muse token bundles: 1B, 2B and 30-31B.',
     'delivery is a ready-made Muse account or OTP login from a supplier. the shop is not affiliated with Meta or Muse.',
     'use VPN US/Canada, do not change account info or password, and save the delivery immediately. no warranty, no refund.',
     'problems are handled on whatsapp support. the refund and replacement rules are in /help under refunds and expiry.',

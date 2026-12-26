@@ -29,7 +29,7 @@ export const POLICY_TEXT = 'delivery is a ready-made Muse account or OTP login. 
 export function helpPage(page: HelpPage, c: HelpContext): string {
   switch (page) {
     case 'how':
-      return ['how it works','1. choose 1B, 2B, 10B or 30-31B','2. pay on the secure Bachs checkout','3. your Muse delivery lands here after payment','1B ₦800 · 2B ₦1,500 · 10B ₦3,000 · 30-31B ₦5,000 + fee'].join('\n');
+      return ['how it works','1. choose 1B, 2B or 30-31B','2. pay on the secure Bachs checkout','3. your Muse delivery lands here after payment','1B ₦800 · 2B ₦1,500 · 30-31B ₦5,000 + fee'].join('\n');
     case 'get':
       return ['what you get','a ready-made Muse account or OTP login for your selected token bundle.','use VPN US/Canada.','do not change account info or password.','no warranty, no refund.'].join('\n');
     case 'activate':

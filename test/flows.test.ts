@@ -88,7 +88,7 @@ describe('buying and draft cart', () => {
 
     expect(tg.sent).toHaveLength(1); // One response rule: only the draft card
     expect(tg.sent[0]?.text).toContain('Muse 2B tokens');
-    expect(tg.buttons(tg.sent[0]?.id).map((b) => b.text)).toEqual(['1B · ₦800','✅ 2B · ₦1,500','10B · ₦3,000','30-31B · ₦5,000','continue · ₦1,500 + fee', 'cancel']);
+    expect(tg.buttons(tg.sent[0]?.id).map((b) => b.text)).toEqual(['1B · ₦800','✅ 2B · ₦1,500','30-31B · ₦5,000','continue · ₦1,500 + fee', 'cancel']);
   });
 
   it('tapping + five times edits the same message and consumes zero order numbers until continue', async () => {
@@ -97,7 +97,7 @@ describe('buying and draft cart', () => {
     const draftMsgId = tg.sent[0]?.id ?? 0;
 
     // Tap + five times (quantities 2, 3, 4, 5, 6)
-    for (const key of ['muse-1b','muse-2b','muse-10b','muse-30b'] as const) { const outcome = await f.changeDraftQuantity(BUYER, draftMsgId, key); expect(outcome.ok).toBe(true); }
+    for (const key of ['muse-1b','muse-2b','muse-30b'] as const) { const outcome = await f.changeDraftQuantity(BUYER, draftMsgId, key); expect(outcome.ok).toBe(true); }
 
     // Still no order rows!
     const ordersBefore = await testDb.db.select().from(orders).where(eq(orders.telegramId, BUYER));
@@ -169,8 +169,8 @@ describe('buying and draft cart', () => {
     const f = flows();
     await f.startBuy(BUYER, 1);
     const draftMsgId = tg.sent[0]?.id ?? 0;
-    const outcome = await f.changeDraftQuantity(BUYER, draftMsgId, 'muse-10b');
-    expect(outcome).toMatchObject({ ok: true, quantity: 1, totalNgn: 3000, maxQuantity: 1 });
+    const outcome = await f.changeDraftQuantity(BUYER, draftMsgId, 'muse-2b');
+    expect(outcome).toMatchObject({ ok: true, quantity: 1, totalNgn: 1500, maxQuantity: 1 });
   });
 
   it('payment and expiry retire the payment card', async () => {
@@ -413,12 +413,11 @@ describe('acceptance: buy 3, pay, receive tap-to-copy links, find them in histor
     // /buy, then + + to 3, then continue
     await f.startBuy(BUYER, 1);
     const cardId = tg.sent[0]?.id ?? 0;
-    await f.changeDraftQuantity(BUYER, cardId, 'muse-10b');
     await f.changeDraftQuantity(BUYER, cardId, 'muse-30b');
     const continued = await f.continueDraft(BUYER, cardId);
     expect(continued.ok).toBe(true);
     const order = await latestOrder();
-    expect(order).toMatchObject({ quantity: 1, amountNgn: 5_000, productKey: 'muse-30b', supplierProductId: 104, status: 'awaiting_payment' });
+    expect(order).toMatchObject({ quantity: 1, amountNgn: 5_000, productKey: 'muse-30b', supplierProductId: 435, status: 'awaiting_payment' });
 
     // the buyer pays; Bachs calls the webhook
     session = {
@@ -446,7 +445,7 @@ describe('acceptance: buy 3, pay, receive tap-to-copy links, find them in histor
 
     // three tap-to-copy links, in one message, buttons attached
     const delivery = tg.sent.find((m) => m.text.startsWith('🎉 order'));
-    expect(delivery?.text).toContain('Muse 30-31B tokens'); expect(delivery?.text).toContain('mock-muse-account-104'); expect(delivery?.text).toContain('VPN US/Canada');
+    expect(delivery?.text).toContain('Muse 30-31B tokens'); expect(delivery?.text).toContain('mock-muse-account-435'); expect(delivery?.text).toContain('VPN US/Canada');
 expect(tg.buttons(delivery?.id).map((b) => b.text)).toContain('need help');
 
     // the payment card itself became "delivered", without buttons; nothing else was sent but the links

@@ -1,6 +1,6 @@
 # samkiel subs
 
-Telegram shop ([@samkielsubsbot](https://t.me/samkielsubsbot)) for samkiel subs. It sells Muse token bundles only for now: 1B ₦800, 2B ₦1,500, 10B ₦3,000 and 30-31B ₦5,000, plus checkout fee. Buyers select one bundle, pay in NGN through [Bachs](https://docs.bachs.io), and after the verified webhook the bot orders that exact supplier product through the Gemini Pro reseller API at `https://api.renqis.online/api/reseller/v1` and delivers the ready-made Muse account or OTP login. Delivery warnings shown before payment and on delivery: use VPN US/Canada, do not change account info or password, save it immediately, no warranty and no refund. The catalogue is category-based in `src/catalogue.ts`; the legacy Gemini product is retained disabled for old orders, so other offers can be added later without changing the order flow.
+Telegram shop ([@samkielsubsbot](https://t.me/samkielsubsbot)) for samkiel subs. It sells Muse token bundles only for now: 1B ₦800, 2B ₦1,500 and 30-31B ₦5,000, plus checkout fee. Buyers select one bundle, pay in NGN through [Bachs](https://docs.bachs.io), and after the verified webhook the bot orders that exact supplier product through the Gemini Pro reseller API at `https://api.renqis.online/api/reseller/v1` and delivers the ready-made Muse account or OTP login. Delivery warnings shown before payment and on delivery: use VPN US/Canada, do not change account info or password, save it immediately, no warranty and no refund. The catalogue is category-based in `src/catalogue.ts`; the legacy Gemini product is retained disabled for old orders, so other offers can be added later without changing the order flow.
 
 - Product requirements: [docs/PRD.md](docs/PRD.md)
 - Architecture: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
@@ -118,10 +118,9 @@ A service created by hand with Render's defaults also works: build `npm install;
 | `RESELLER_BASE_URL` | `https://api.renqis.online/api/reseller/v1` |
 | `RESELLER_API_KEY` | existing supplier API key already in Render; keep it there, never commit or print it (any value while `RESELLER_MOCK=true`) |
 | `RESELLER_PRODUCT_ID` | legacy Gemini supplier product id for old orders; keep until no old orders are open |
-| `RESELLER_MUSE_1B_PRODUCT_ID` | live supplier id for Muse 1B from authenticated `GET /api/reseller/v1/products`, verified by name/price/stock |
-| `RESELLER_MUSE_2B_PRODUCT_ID` | live supplier id for Muse 2B from authenticated `GET /api/reseller/v1/products`, verified by name/price/stock |
-| `RESELLER_MUSE_10B_PRODUCT_ID` | live supplier id for Muse 10B from authenticated `GET /api/reseller/v1/products`, verified by name/price/stock |
-| `RESELLER_MUSE_30B_PRODUCT_ID` | live supplier id for Muse 30-31B from authenticated `GET /api/reseller/v1/products`, verified by name/price/stock |
+| `RESELLER_MUSE_1B_PRODUCT_ID` | supplier product id 356 for Muse 1B |
+| `RESELLER_MUSE_2B_PRODUCT_ID` | supplier product id 452 for Muse 2B |
+| `RESELLER_MUSE_30B_PRODUCT_ID` | supplier product id 435 for Muse 30-31B |
 | `SHOP_PAUSED` | keep `true` until supplier ids, bot username, Bachs webhook/return URL, Telegram webhook and proof screenshots are verified and samkiel tests |
 | `GROQ_API_KEY` | from the Groq console |
 | `DATABASE_URL` | the Neon pooled connection string |
@@ -138,18 +137,18 @@ Free Render services sleep after 15 idle minutes and take about a minute to wake
 With `sk_sandbox_` and `RESELLER_MOCK=true` the deployed bot runs end to end with no real money: sandbox payments, mock deliveries from the built in mock reseller (it runs inside the app on 127.0.0.1). To go live:
 
 1. In Bachs, create the **live** webhook endpoint (same URL, live mode) and copy its signing secret. Check the live account's fee setting (`customer_pays` with `GROSS_UP=false`).
-2. Confirm BotFather display name `samkiel subs` and username `@samkielsubsbot` availability/change first. Set `TELEGRAM_BOT_USERNAME=samkielsubsbot`, `RESELLER_BASE_URL=https://api.renqis.online/api/reseller/v1`, keep the existing `RESELLER_API_KEY` in Render, keep legacy `RESELLER_PRODUCT_ID`, and set all four `RESELLER_MUSE_*_PRODUCT_ID` values from authenticated `GET /api/reseller/v1/products` after verifying each name, price and stock. Keep `SHOP_PAUSED=true` during this step.
+2. Confirm BotFather display name `samkiel subs` and username `@samkielsubsbot` availability/change first. Set `TELEGRAM_BOT_USERNAME=samkielsubsbot`, `RESELLER_BASE_URL=https://api.renqis.online/api/reseller/v1`, keep the existing `RESELLER_API_KEY` in Render, keep legacy `RESELLER_PRODUCT_ID`, and set `RESELLER_MUSE_1B_PRODUCT_ID=356`, `RESELLER_MUSE_2B_PRODUCT_ID=452` and `RESELLER_MUSE_30B_PRODUCT_ID=435`. Keep `SHOP_PAUSED=true` during this step.
 3. On Render set `BACHS_SECRET_KEY=sk_live_...`, `BACHS_WEBHOOK_SECRET=<live signing secret>` and `RESELLER_MOCK=false` in one go (the app refuses to boot with a mismatched pair), then redeploy. Confirm Bachs webhook/return URL and Telegram webhook after the rename.
 4. Replace or disable Gemini-era proof screenshots and check any stored offer text. Only then set `SHOP_PAUSED=false`, redeploy, use `/resume` if the database pause is set, and make one small real purchase after samkiel tests.
 
 ### 5. Reseller balance
 
-Supplier costs currently recorded in the catalogue are $0.21 for 1B, $0.45 for 2B, $1.05 for 10B and $1.46 for 30-31B. Top up the supplier balance before launch. `/balance` still reports the legacy/default supplier product, so verify each Muse product ID, name, price and stock from authenticated `GET /api/reseller/v1/products` before unpausing. Paid orders that waited on balance or stock are retried by the reconciler.
+Supplier costs currently recorded in the catalogue are $0.21 for 1B (id 356), $0.43 for 2B (id 452) and $1.46 for 30-31B (id 435). Top up the supplier balance before launch. `/balance` still reports the legacy/default supplier product, so verify each Muse product ID, name, price and stock from authenticated `GET /api/reseller/v1/products` before unpausing. Paid orders that waited on balance or stock are retried by the reconciler.
 
 ## What buyers see
 
 - **Commands**: `/start`, `/buy`, `/history`, `/invite`, `/help`. `/myid` (unlisted) answers anyone with their Telegram id. Everything else is chat ("i need 30b", "where is my delivery", "who made you").
-- **Buying**: `/buy` shows the four Muse bundles. Selecting one opens a draft card with all bundle choices, the selected price, delivery warning, [continue] and [cancel]. No order exists until [continue]. Then the same message becomes the Bachs payment card with [pay now] and countdown, then paid/getting delivery, then delivered. One order is one bundle and one supplier purchase.
+- **Buying**: `/buy` shows the three Muse bundles. Selecting one opens a draft card with all bundle choices, the selected price, delivery warning, [continue] and [cancel]. No order exists until [continue]. Then the same message becomes the Bachs payment card with [pay now] and countdown, then paid/getting delivery, then delivered. One order is one bundle and one supplier purchase.
 - **Channel gate**: [continue] only works for members of @samkieldevtg (`GATE_CHANNEL`). Others are asked to join and tap [i have joined ✅]; the selected bundle is kept. The bot must be an admin of the channel. If the check itself fails, buyers are let through and you get an alert.
 - **Delivery**: the account/OTP value in a tap-to-copy code block, with VPN/no-password-change/no-warranty warning, [need help] and [invite & earn 🎁].
 - **Referrals**: `/invite` shows the buyer's link (`?start=ref_<code>`), progress and free bundles earned. Every 3 friends whose first paid order is delivered earn 1 free Muse 1B bundle, up to 3 (`REFERRAL_THRESHOLD`, `REFERRAL_MAX_REWARDS`). Free bundles are bought and delivered like normal orders and show in /history.

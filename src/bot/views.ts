@@ -98,7 +98,7 @@ export function startMessage(
   return {
     text: [
       greeting,
-      '1B ₦800 · 2B ₦1,500 · 10B ₦3,000 · 30-31B ₦5,000 + fee.',
+      '1B ₦800 · 2B ₦1,500 · 30-31B ₦5,000 + fee.',
       `🔥 ${offerText}`,
     ].join('\n'),
     keyboard: [
@@ -569,7 +569,7 @@ export function inviteView({ link, threshold, maxRewards, qualified, earned, cap
 /** Bundle price with a buy button. `totalNgn` already includes the fee when grossed up. */
 export function priceView(quantity: number, totalNgn: number, facts: UiFacts, product?: CatalogueProduct): OutMessage {
   const total = facts.grossUp ? `${naira(totalNgn)} in total` : `${naira(totalNgn)} + fee`;
-  return { text: `${product?.label ?? 'Muse 30-31B tokens'} is ${total}. delivery lands here after payment.\n1B ₦800 · 2B ₦1,500 · 10B ₦3,000 · 30-31B ₦5,000 + fee`, keyboard: [[{ text: 'choose bundle', data: cb.catalogue }]] };
+  return { text: `${product?.label ?? 'Muse 30-31B tokens'} is ${total}. delivery lands here after payment.\n1B ₦800 · 2B ₦1,500 · 30-31B ₦5,000 + fee`, keyboard: [[{ text: 'choose bundle', data: cb.catalogue }]] };
 }
 
 export function helpView(page: HelpPage, facts: UiFacts, offerText: string): OutMessage {

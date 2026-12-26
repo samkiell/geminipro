@@ -380,9 +380,9 @@ describe('button taps', () => {
     const bot = makeBot();
     await bot.handleUpdate(message('/buy 30b'));
     const cardId = tg.sent[0]?.id ?? 0;
-    const plus = tg.buttons(cardId).find((b) => b.text.startsWith('10B'));
+    const plus = tg.buttons(cardId).find((b) => b.text.startsWith('2B'));
     await bot.handleUpdate(tap(plus && 'data' in plus ? plus.data : '', cardId));
-    expect(tg.get(cardId)?.text).toContain('Muse 10B tokens');
+    expect(tg.get(cardId)?.text).toContain('Muse 2B tokens');
     expect(tg.sent).toHaveLength(1);
 
     // Cancel draft to test expired button tap

@@ -124,7 +124,7 @@ export function buildMockReseller(options: MockResellerOptions = {}) {
     }
   });
 
-  const catalogue = new Map([[101,{name:'Muse AI 1 Billion Tokens',priceCents:21}],[102,{name:'Muse AI 2 Billion Tokens',priceCents:45}],[103,{name:'Muse AI 10 Billion Tokens',priceCents:105}],[104,{name:'Muse AI 30-31 Billion Tokens',priceCents:146}]]);
+  const catalogue = new Map([[356,{name:'Muse AI 1 Billion Tokens',priceCents:21}],[452,{name:'Muse AI 2 Billion Tokens',priceCents:43}],[435,{name:'Muse AI 30-31 Billion Tokens',priceCents:146}]]);
   function productName(id:number){return catalogue.get(id)?.name ?? 'Gemini Pro 18 Months';}
   function productPrice(id:number){return catalogue.get(id)?.priceCents ?? state.priceCents;}
   function productJson(id = state.productId) {
@@ -180,7 +180,7 @@ export function buildMockReseller(options: MockResellerOptions = {}) {
     currency: 'USD',
   }));
 
-  app.get(`${PREFIX}/products`, async () => ({ ok: true, products: [productJson(), ...[101,102,103,104].map((id)=>productJson(id))] }));
+  app.get(`${PREFIX}/products`, async () => ({ ok: true, products: [productJson(), ...[356,452,435].map((id)=>productJson(id))] }));
 
   app.get<{ Params: { id: string } }>(`${PREFIX}/products/:id`, async (req, reply) => {
     if (Number(req.params.id) !== state.productId && !catalogue.has(Number(req.params.id))) {

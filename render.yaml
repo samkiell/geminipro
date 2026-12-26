@@ -45,13 +45,12 @@ services:
       - key: RESELLER_PRODUCT_ID
         value: "1"
       - key: RESELLER_MUSE_1B_PRODUCT_ID
-        sync: false
+        value: "356"
       - key: RESELLER_MUSE_2B_PRODUCT_ID
-        sync: false
-      - key: RESELLER_MUSE_10B_PRODUCT_ID
+        value: "452"
         sync: false
       - key: RESELLER_MUSE_30B_PRODUCT_ID
-        sync: false
+        value: "435"
       # true with a sk_sandbox_ key (mock delivery, no real money), false with sk_live_. The app refuses any other pair.
       - key: RESELLER_MOCK
         sync: false

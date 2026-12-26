@@ -76,7 +76,7 @@ describe('scripted fallback understands what buyers want', () => {
         for (let i = 0; i < 20; i++) {
           const reply = scriptedTurn(text, { lang, facts });
           if (reply.kind !== 'reply' && reply.kind !== 'lead') continue;
-          expect(reply.text.replace(/SAMKIEL|Muse|30-31B|1B|2B|10B/g, '')).toBe(reply.text.replace(/SAMKIEL|Muse|30-31B|1B|2B|10B/g, '').toLowerCase());
+          expect(reply.text.replace(/SAMKIEL|Muse|30-31B|1B|2B/g, '')).toBe(reply.text.replace(/SAMKIEL|Muse|30-31B|1B|2B/g, '').toLowerCase());
           expect(reply.text).not.toMatch(/[–—]/);
           expect(reply.text).not.toMatch(/29 oct|2026/i);
         }

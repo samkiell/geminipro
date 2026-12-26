@@ -147,8 +147,8 @@ export function scriptedTurn(userText: string, c: ScriptedContext): ScriptedActi
 
   if (/(how much|price|cost|amount|naira|₦|hw much|wetin be (the )?price|how far (the )?price)/.test(t)) {
     const text = pcm
-      ? 'Muse bundles na 1B ₦800, 2B ₦1,500, 10B ₦3,000, 30-31B ₦5,000, plus small checkout fee. tap below choose one.'
-      : 'Muse bundles are 1B ₦800, 2B ₦1,500, 10B ₦3,000 and 30-31B ₦5,000, plus a small checkout fee. tap below to choose one.';
+      ? 'Muse bundles na 1B ₦800, 2B ₦1,500 and 30-31B ₦5,000, plus small checkout fee. tap below choose one.'
+      : 'Muse bundles are 1B ₦800, 2B ₦1,500 and 30-31B ₦5,000, plus a small checkout fee. tap below to choose one.';
     return { kind: 'reply', text, keyboard: [[{ text: 'choose bundle', data: cb.catalogue }]] };
   }
 

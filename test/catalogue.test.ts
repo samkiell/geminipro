@@ -19,12 +19,11 @@ const baseEnv = {
 };
 
 describe('samkiel subs catalogue', () => {
-  it('offers exactly the four approved Muse bundles with recorded supplier costs', () => {
+  it('offers exactly the three approved Muse bundles with recorded supplier costs', () => {
     expect(DEFAULT_CATALOGUE.map(({ key, category, label, priceNgn, costUsdCents, supplierProductId, enabled }) => ({ key, category, label, priceNgn, costUsdCents, supplierProductId, enabled }))).toEqual([
-      { key: 'muse-1b', category: 'muse', label: 'Muse 1B tokens', priceNgn: 800, costUsdCents: 21, supplierProductId: 101, enabled: true },
-      { key: 'muse-2b', category: 'muse', label: 'Muse 2B tokens', priceNgn: 1500, costUsdCents: 45, supplierProductId: 102, enabled: true },
-      { key: 'muse-10b', category: 'muse', label: 'Muse 10B tokens', priceNgn: 3000, costUsdCents: 105, supplierProductId: 103, enabled: true },
-      { key: 'muse-30b', category: 'muse', label: 'Muse 30-31B tokens', priceNgn: 5000, costUsdCents: 146, supplierProductId: 104, enabled: true },
+      { key: 'muse-1b', category: 'muse', label: 'Muse 1B tokens', priceNgn: 800, costUsdCents: 21, supplierProductId: 356, enabled: true },
+      { key: 'muse-2b', category: 'muse', label: 'Muse 2B tokens', priceNgn: 1500, costUsdCents: 43, supplierProductId: 452, enabled: true },
+      { key: 'muse-30b', category: 'muse', label: 'Muse 30-31B tokens', priceNgn: 5000, costUsdCents: 146, supplierProductId: 435, enabled: true },
     ]);
     for (const product of DEFAULT_CATALOGUE) {
       expect(product.deliveryNote).toContain('VPN US/Canada');
@@ -35,14 +34,14 @@ describe('samkiel subs catalogue', () => {
 
   it('keeps Gemini as a disabled legacy category for old orders', () => {
     const catalogue = catalogueFromConfig(loadConfig(baseEnv));
-    expect(enabledProducts(catalogue).map((p) => p.key)).toEqual(['muse-1b', 'muse-2b', 'muse-10b', 'muse-30b']);
+    expect(enabledProducts(catalogue).map((p) => p.key)).toEqual(['muse-1b', 'muse-2b', 'muse-30b']);
     expect(catalogue.find((p) => p.key === 'gemini-18m')).toMatchObject({ category: 'gemini', enabled: false, supplierProductId: 1 });
   });
 
   it('parses bundle names without treating plain quantities as bundles', () => {
     expect(productKeyFromText('i need 1b')).toBe('muse-1b');
     expect(productKeyFromText('2 billion please')).toBe('muse-2b');
-    expect(productKeyFromText('buy 10B')).toBe('muse-10b');
+    expect(productKeyFromText('buy 10B')).toBeUndefined();
     expect(productKeyFromText('30-31b')).toBe('muse-30b');
     expect(productKeyFromText('31 billion')).toBe('muse-30b');
     expect(productKeyFromText('i need 3')).toBeUndefined();
@@ -59,12 +58,11 @@ describe('samkiel subs catalogue', () => {
         expect(supplierProduct.priceCents).toBe(product.costUsdCents);
       }
       expect(mock.state.orders.map((o) => [o.productId, o.totalCents])).toEqual([
-        [101, 21],
-        [102, 45],
-        [103, 105],
-        [104, 146],
+        [356, 21],
+        [452, 43],
+        [435, 146],
       ]);
-      expect(mock.state.balanceCents).toBe(10_000 - 21 - 45 - 105 - 146);
+      expect(mock.state.balanceCents).toBe(10_000 - 21 - 43 - 146);
     } finally {
       await mock.close();
     }

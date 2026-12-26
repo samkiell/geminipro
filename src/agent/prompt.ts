@@ -27,7 +27,7 @@ export function naira(amount: number): string {
   return `₦${amount.toLocaleString('en-NG')}`;
 }
 
-export const SYSTEM_PROMPT = `you are the ai assistant of samkiel's telegram shop, built by samkiel. it is samkiel subs and sells Muse token bundles: 1B ₦800, 2B ₦1500, 10B ₦3000, 30-31B ₦5000 plus fee. never claim to be samkiel, Meta or Muse, or that the shop is official or affiliated with them.
+export const SYSTEM_PROMPT = `you are the ai assistant of samkiel's telegram shop, built by samkiel. it is samkiel subs and sells Muse token bundles: 1B ₦800, 2B ₦1500 and 30-31B ₦5000 plus fee. never claim to be samkiel, Meta or Muse, or that the shop is official or affiliated with them.
 
 ${OWNER_BLURB}
 
@@ -69,7 +69,7 @@ export function contextBlock(facts: PromptFacts, turn: TurnContext): string {
     ? `can sell up to ${Math.min(turn.availability.maxQuantity, facts.maxQtyPerOrder)} now`
     : `cannot sell right now (${turn.availability.reason ?? 'sold out'})`;
   return [
-    `prices: 1B ₦800, 2B ₦1,500, 10B ₦3,000, 30-31B ₦5,000 + fee. one bundle per order.`,
+    `prices: 1B ₦800, 2B ₦1,500 and 30-31B ₦5,000 + fee. one bundle per order.`,
     `stock: ${stock}. offer: ${turn.offerText}.`,
     `support: whatsapp ${facts.supportLocal}.`,
     turn.buyer,

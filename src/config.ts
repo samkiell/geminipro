@@ -58,10 +58,9 @@ const envSchema = z.object({
   RESELLER_BASE_URL: z.url().default('https://api.renqis.online/api/reseller/v1'),
   RESELLER_API_KEY: z.string(),
   RESELLER_PRODUCT_ID: int().positive(),
-  RESELLER_MUSE_1B_PRODUCT_ID: int().positive().optional(),
-  RESELLER_MUSE_2B_PRODUCT_ID: int().positive().optional(),
-  RESELLER_MUSE_10B_PRODUCT_ID: int().positive().optional(),
-  RESELLER_MUSE_30B_PRODUCT_ID: int().positive().optional(),
+  RESELLER_MUSE_1B_PRODUCT_ID: int().positive().default(356),
+  RESELLER_MUSE_2B_PRODUCT_ID: int().positive().default(452),
+  RESELLER_MUSE_30B_PRODUCT_ID: int().positive().default(435),
   RESELLER_MOCK: bool(false),
   // Used instead of RESELLER_BASE_URL when RESELLER_MOCK=true; the app runs the mock there itself.
   RESELLER_MOCK_URL: z.url().default('http://127.0.0.1:4010/api/reseller/v1'),
@@ -124,11 +123,6 @@ const envSchema = z.object({
       path: ['RESELLER_MOCK'],
       message: 'must be false with a live Bachs key, or buyers pay real money for mock links',
     });
-  }
-  if (!env.RESELLER_MOCK) {
-    for (const key of ['RESELLER_MUSE_1B_PRODUCT_ID','RESELLER_MUSE_2B_PRODUCT_ID','RESELLER_MUSE_10B_PRODUCT_ID','RESELLER_MUSE_30B_PRODUCT_ID'] as const) {
-      if (!env[key]) ctx.addIssue({ code: 'custom', path: [key], message: 'is required for live Muse catalogue; get it from GET /api/reseller/v1/products' });
-    }
   }
   if (!livePayments && !env.RESELLER_MOCK) {
     ctx.addIssue({

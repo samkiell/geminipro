@@ -115,7 +115,7 @@ describe('loadConfig', () => {
   });
 
   it('refuses a live Bachs key with the mock reseller', () => {
-    const live = { ...requiredEnv, BACHS_SECRET_KEY: 'sk_live_abc_123', RESELLER_MUSE_1B_PRODUCT_ID:'101', RESELLER_MUSE_2B_PRODUCT_ID:'102', RESELLER_MUSE_10B_PRODUCT_ID:'103', RESELLER_MUSE_30B_PRODUCT_ID:'104' };
+    const live = { ...requiredEnv, BACHS_SECRET_KEY: 'sk_live_abc_123', RESELLER_MUSE_1B_PRODUCT_ID:'356', RESELLER_MUSE_2B_PRODUCT_ID:'452', RESELLER_MUSE_30B_PRODUCT_ID:'435' };
     expect(configError({ ...live, RESELLER_MOCK: 'true' })).toContain(
       'RESELLER_MOCK: must be false with a live Bachs key',
     );
