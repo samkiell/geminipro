@@ -63,6 +63,8 @@ services:
       - key: DATABASE_URL
         sync: false
       # Sales and unsolicited messaging are suspended. Paid-order recovery stays running.
+      - key: UNICODES_API_KEY
+        sync: false
       - key: SHOP_PAUSED
         value: "true"
       - key: OWNER_NOTIFICATIONS_ENABLED

@@ -11,6 +11,7 @@ import { claimForFulfilment, finishFulfilment, recordLinkMessage, renewLease } f
 import { isReward } from './referrals.js';
 import { ResellerError, type ResellerClient } from './reseller.js';
 import { setPaused } from './settings.js';
+import type { UnicodesSupplier } from '../suppliers/unicodes.js';
 
 // docs/ARCHITECTURE.md 7.3. Each link is its own reseller purchase with a fixed idempotency key
 // (`${orderId}-${idx}`), so any number of runs, crashes and retries buy each link at most once.
@@ -18,6 +19,7 @@ import { setPaused } from './settings.js';
 export interface FulfilmentDeps {
   db: Db;
   reseller: Pick<ResellerClient, 'createOrder'>;
+  unicodes?: Pick<UnicodesSupplier, 'configured' | 'createOrder' | 'getOrder'>;
   productId: number;
   port: TelegramPort;
   facts: UiFacts;
@@ -65,7 +67,7 @@ export async function fulfil(deps: FulfilmentDeps, orderId: string): Promise<Ful
   for (const item of await loadItems(db, orderId)) {
     if (item.status === 'completed' || item.idx >= order.quantity) continue;
     await renewLease(db, orderId);
-    const result = await buyItem(deps, item, log, order.supplierProductId ?? deps.productId);
+    const result = await buyItem(deps, item, log, order.supplierProductId ?? deps.productId, order);
     if (result !== 'completed') failures.push(`link ${item.idx + 1}: ${result}`);
     if (AUTH_FAILED.has(result)) break;
   }
@@ -160,7 +162,7 @@ function loadItems(db: Db, orderId: string): Promise<OrderItem[]> {
 }
 
 /** Buys one link. Returns 'completed' or the reason it is still missing. */
-async function buyItem(deps: FulfilmentDeps, item: OrderItem, log: Logger, productId: number): Promise<string> {
+async function buyItem(deps: FulfilmentDeps, item: OrderItem, log: Logger, productId: number, order?: Order): Promise<string> {
   const { db } = deps;
   const delays = deps.itemRetryDelaysMs ?? [2_000, 5_000];
 
@@ -170,6 +172,28 @@ async function buyItem(deps: FulfilmentDeps, item: OrderItem, log: Logger, produ
       .set({ attempts: sql`${orderItems.attempts} + 1` })
       .where(eq(orderItems.id, item.id));
     try {
+      if (order?.productKey.startsWith('buff-')) {
+        if (!deps.unicodes?.configured()) throw Object.assign(new Error('unicodes not configured'), { code: 'not_configured' });
+        if (!order.inviteCode) throw Object.assign(new Error('invite code missing'), { code: 'invite_required' });
+        const buffB = Number(order.productKey.replace('buff-', '').replace('b', '')) || 1;
+        // Resume polling a previous Unicodes order instead of re-POSTing (no idempotency upstream).
+        let r = item.resellerOrderCode
+          ? await deps.unicodes.getOrder(item.resellerOrderCode)
+          : await deps.unicodes.createOrder({ productId: 'muse-token-1b', quantity: buffB, inviteCode: order.inviteCode, idempotencyKey: item.idempotencyKey });
+        if (r.orderId && r.orderId !== item.resellerOrderCode) {
+          await db.update(orderItems).set({ resellerOrderCode: r.orderId }).where(eq(orderItems.id, item.id));
+        }
+        for (let n = 0; r.status === 'pending' && r.orderId && n < 40; n++) {
+          await sleep(3000);
+          r = await deps.unicodes.getOrder(r.orderId);
+        }
+        if (r.status !== 'completed') throw Object.assign(new Error(`unicodes ${r.status}`), { code: r.status === 'pending' ? 'supplier_pending' : 'supplier_purchase_failed' });
+        const value = `${buffB}B tokens added to your Muse account (invite ${order.inviteCode}). check your Muse balance.`;
+        await db.update(orderItems).set({ status: 'completed', activationLink: value, resellerOrderCode: r.orderId || item.resellerOrderCode, error: null }).where(eq(orderItems.id, item.id));
+        await db.insert(events).values({ kind: 'unicodes_order', ref: item.idempotencyKey, payload: { orderId: item.orderId, idx: item.idx, orderCode: r.orderId, buffB } });
+        log.info({ idx: item.idx, orderCode: r.orderId, buffB }, 'buff delivered');
+        return 'completed';
+      }
       const bought = await deps.reseller.createOrder(productId, item.idempotencyKey);
       await db
         .update(orderItems)
@@ -184,7 +208,7 @@ async function buyItem(deps: FulfilmentDeps, item: OrderItem, log: Logger, produ
       log.info({ idx: item.idx, orderCode: bought.orderCode }, 'link bought');
       return 'completed';
     } catch (err) {
-      const code = err instanceof ResellerError ? err.code : 'unexpected_error';
+      const code = err instanceof ResellerError ? err.code : String((err as { code?: unknown })?.code ?? 'unexpected_error');
       if (RETRY_LATER.has(code) && attempt < delays.length) {
         log.warn({ idx: item.idx, code, attempt: attempt + 1 }, 'link purchase refused, trying again');
         await sleep(delays[attempt] ?? 0);

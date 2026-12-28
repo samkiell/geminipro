@@ -29,6 +29,7 @@ import { createReconciler } from './services/reconciler.js';
 import { createReferrals, type ReferralConfig } from './services/referrals.js';
 import { sendActivationReminders } from './services/reminders.js';
 import { createResellerClient } from './services/reseller.js';
+import { UnicodesSupplier } from './suppliers/unicodes.js';
 import { getSetting, isPaused, setOperatorPause, setSetting } from './services/settings.js';
 import { createLogger, type Logger } from './util/logger.js';
 import { catalogueFromConfig } from './catalogue.js';
@@ -164,6 +165,7 @@ async function main(): Promise<void> {
   const fulfilment = createFulfilment({
     db,
     reseller,
+    unicodes: new UnicodesSupplier(config.UNICODES_API_KEY),
     productId: config.RESELLER_PRODUCT_ID,
     port,
     facts,

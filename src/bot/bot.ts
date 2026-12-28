@@ -299,6 +299,7 @@ export function registerBot(bot: Bot, deps: BotDeps): void {
       return;
     }
 
+    if (await flows.handleInviteCode(telegramId, userText)) return;
     await clearEphemeral(telegramId);
     await noteLanguage(db, telegramId, userText);
     const lang = detectLang(userText) ?? (await storedLang(db, telegramId));

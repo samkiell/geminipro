@@ -113,7 +113,7 @@ export function startMessage(
 
 export function catalogueCard(products: CatalogueProduct[]): OutMessage {
   return {
-    text: ['samkiel subs', 'choose your Muse bundle:', ...products.map((p) => `${p.shortLabel} · ${naira(p.priceNgn)} + fee`), 'delivery is a ready-made Muse account or OTP login. use VPN US/Canada, do not change account info or password. no warranty, no refund.'].join('\n'),
+    text: ['samkiel subs', 'choose your Muse bundle:', ...products.map((p) => `${p.shortLabel} · ${naira(p.priceNgn)} + fee`), 'buff = tokens to your own account (invite code). ready-made = account/OTP login, VPN US/Canada, no warranty.'].join('\n'),
     keyboard: [...products.map((p) => [{ text: `${p.shortLabel} · ${naira(p.priceNgn)}`, data: cb.buy(p.key) }]), [{ text: 'how it works', data: cb.help('how') }]],
   };
 }
@@ -380,7 +380,7 @@ export function linksMessages(input: {
     open.length > 0
       ? [
           "save this delivery now. do not share it.",
-          productKey?.startsWith('muse') ? '⚠️ use VPN US/Canada. do not change account info or password. no warranty, no refund.' : '⚠️ activate right away.',
+          productKey?.startsWith('buff-') ? 'check your Muse account balance. tokens land on your own account.' : productKey?.startsWith('muse') ? '⚠️ use VPN US/Canada. do not change account info or password. no warranty, no refund.' : '⚠️ activate right away.',
           ...(tappable.length === 1 ? ["once saved, tap ✅ below and i'll close it here."] : []),
 
           ...still,

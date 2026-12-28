@@ -64,6 +64,9 @@ const envSchema = z.object({
   RESELLER_MOCK: bool(false),
   // Used instead of RESELLER_BASE_URL when RESELLER_MOCK=true; the app runs the mock there itself.
   RESELLER_MOCK_URL: z.url().default('http://127.0.0.1:4010/api/reseller/v1'),
+  // Optional until approved: Unicodes buff top-up, CheapTools base catalogue.
+  UNICODES_API_KEY: z.string().optional(),
+  CHEAPTOOLS_API_KEY: z.string().optional(),
 
   GROQ_API_KEY: z.string(),
   // Best first (qwen passed every eval check, at about 0.9s a call). Each model has its own rate

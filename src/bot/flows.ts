@@ -34,6 +34,7 @@ import type { ResellerClient } from '../services/reseller.js';
 import { getOfferText, isPaused } from '../services/settings.js';
 import type { Logger } from '../util/logger.js';
 import { DEFAULT_CATALOGUE, enabledProducts, productByKey, type CatalogueProduct, type ProductKey } from '../catalogue.js';
+import { parseInviteCode } from '../suppliers/types.js';
 import type { OutMessage, TelegramPort } from './telegram.js';
 import {
   activatedReply,
@@ -209,6 +210,7 @@ export function createFlows(deps: FlowDeps) {
 
   /** The most this buyer could have in one order right now. Their own unpaid order counts as theirs. */
   async function availableFor(order?: Order, product?: CatalogueProduct): Promise<number> {
+    if (product?.kind === 'buff-invite' || order?.productKey.startsWith('buff-')) return 1;
     try {
       const own = order && UNPAID_OPEN.includes(order.status) ? order.quantity : 0;
       const supplierId = product?.supplierProductId ?? order?.supplierProductId ?? undefined;
@@ -398,8 +400,19 @@ export function createFlows(deps: FlowDeps) {
       facts,
     });
     await port.edit(telegramId, messageId, card);
-    await saveOrderDraft(db, { telegramId, quantity, messageId, productKey: product.key });
+    await saveOrderDraft(db, { telegramId, quantity, messageId, productKey: product.key, inviteCode: product.kind === 'buff-invite' ? draft.inviteCode : null });
     return { ok: true, quantity, totalNgn: price.totalNgn, maxQuantity };
+  }
+
+  /** Buyer sends invite code as text while a buff draft is open. True if consumed. */
+  async function handleInviteCode(telegramId: number, text: string): Promise<boolean> {
+    const draft = await getOrderDraft(db, telegramId);
+    if (!draft || !draft.productKey.startsWith('buff-')) return false;
+    const code = parseInviteCode(text);
+    if (!code) { await port.send(telegramId, { text: 'send your 6-character Muse invite code, e.g. ABC123. find it in Muse app invite/referral.' }); return true; }
+    await saveOrderDraft(db, { telegramId, quantity: draft.quantity, messageId: draft.messageId ?? undefined, productKey: draft.productKey, inviteCode: code });
+    await port.send(telegramId, { text: `invite code saved: ${code} ✅ tap continue on the bundle card to pay.` });
+    return true;
   }
 
   /** The draft card cancel button. */
@@ -437,6 +450,10 @@ export function createFlows(deps: FlowDeps) {
     }
 
     const product = selected(draft.productKey);
+    if (product.kind === 'buff-invite' && !draft.inviteCode) {
+      await port.send(telegramId, { text: 'send your 6-character Muse invite code first, e.g. ABC123. tokens go to that account. then tap continue again.' });
+      return { ok: false, reason: 'stale' };
+    }
     const maxQuantity = await availableFor(undefined, product);
     if (maxQuantity < 1) {
       await port.edit(telegramId, messageId, {
@@ -447,7 +464,7 @@ export function createFlows(deps: FlowDeps) {
     }
     const finalQuantity = 1;
 
-    const result = await createOrder(orderDeps(), { telegramId, quantity: finalQuantity, product });
+    const result = await createOrder(orderDeps(), { telegramId, quantity: finalQuantity, product, inviteCode: draft.inviteCode ?? undefined });
     if (!result.ok) {
       await refuse(telegramId, result, finalQuantity);
       return { ok: false, reason: result.reason };
@@ -747,6 +764,7 @@ export function createFlows(deps: FlowDeps) {
 
   return {
     startBuy,
+    handleInviteCode,
     showCatalogue,
     changeDraftQuantity,
     cancelDraft,

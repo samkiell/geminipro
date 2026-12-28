@@ -58,10 +58,10 @@ export type CreateOrderResult =
  */
 export async function createOrder(
   deps: CreateOrderDeps,
-  input: { telegramId: number; quantity: number; product?: CatalogueProduct },
+  input: { telegramId: number; quantity: number; product?: CatalogueProduct; inviteCode?: string },
 ): Promise<CreateOrderResult> {
   const { db } = deps;
-  const { telegramId, quantity, product } = input;
+  const { telegramId, quantity, product, inviteCode } = input;
   const now = deps.now?.() ?? new Date();
 
   if (!Number.isInteger(quantity) || quantity < 1 || quantity > deps.maxQtyPerOrder) {
@@ -75,8 +75,10 @@ export async function createOrder(
   const pending = await findPendingOrder(db, telegramId);
   if (pending) return { ok: false, reason: 'pending_exists', order: pending };
 
+  if (product?.kind === 'buff-invite' && !inviteCode) return { ok: false, reason: 'unavailable', maxQuantity: 0 };
   let maxQuantity: number;
-  try {
+  if (product?.kind === 'buff-invite') maxQuantity = 1;
+  else try {
     ({ maxQuantity } = await deps.reseller.getAvailability(await reservedUnits(db, product?.supplierProductId), product?.supplierProductId));
   } catch {
     // Cannot confirm stock or balance, so do not take money.
@@ -93,6 +95,7 @@ export async function createOrder(
       telegramId,
       quantity,
       ...(product && { productKey: product.key, productLabel: product.label, supplierProductId: product.supplierProductId ?? null }),
+      ...(inviteCode && { inviteCode }),
       unitPriceNgn: price.unitPriceNgn,
       feeNgn: price.feeNgn,
       amountNgn: price.totalNgn,
@@ -479,7 +482,7 @@ export async function getOrderDraft(db: Db, telegramId: number): Promise<OrderDr
 
 export async function saveOrderDraft(
   db: Db,
-  { telegramId, quantity, messageId, productKey }: { telegramId: number; quantity: number; messageId?: number; productKey?: string },
+  { telegramId, quantity, messageId, productKey, inviteCode }: { telegramId: number; quantity: number; messageId?: number; productKey?: string; inviteCode?: string | null },
 ): Promise<OrderDraft> {
   const [draft] = await db
     .insert(orderDrafts)
@@ -487,6 +490,7 @@ export async function saveOrderDraft(
       telegramId,
       quantity,
       ...(productKey && { productKey }),
+      ...(inviteCode !== undefined && { inviteCode }),
       messageId,
       updatedAt: sql`now()`,
     })
@@ -495,6 +499,7 @@ export async function saveOrderDraft(
       set: {
         quantity,
         ...(productKey && { productKey }),
+        ...(inviteCode !== undefined && { inviteCode }),
         ...(messageId !== undefined && { messageId }),
         updatedAt: sql`now()`,
       },

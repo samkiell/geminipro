@@ -66,6 +66,7 @@ export const orders = pgTable(
     productKey: text('product_key').notNull().default('gemini-18m'),
     productLabel: text('product_label').notNull().default('Gemini Pro 18 months'),
     supplierProductId: integer('supplier_product_id'),
+    inviteCode: text('invite_code'),
     unitPriceNgn: integer('unit_price_ngn').notNull(),
     feeNgn: integer('fee_ngn').notNull().default(0),
     amountNgn: integer('amount_ngn').notNull(),
@@ -191,6 +192,7 @@ export const orderDrafts = pgTable('order_drafts', {
   telegramId: bigint('telegram_id', { mode: 'number' }).primaryKey(),
   quantity: integer('quantity').notNull().default(1),
   productKey: text('product_key').notNull().default('muse-30b'),
+  inviteCode: text('invite_code'),
   messageId: integer('message_id'),
   updatedAt: timestamptz('updated_at').notNull().defaultNow(),
 });

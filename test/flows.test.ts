@@ -88,7 +88,7 @@ describe('buying and draft cart', () => {
 
     expect(tg.sent).toHaveLength(1); // One response rule: only the draft card
     expect(tg.sent[0]?.text).toContain('Muse 2B tokens');
-    expect(tg.buttons(tg.sent[0]?.id).map((b) => b.text)).toEqual(['1B · ₦800','✅ 2B · ₦1,500','30-31B · ₦5,000','continue · ₦1,500 + fee', 'cancel']);
+    expect(tg.buttons(tg.sent[0]?.id).map((b) => b.text)).toEqual(['buff 1B · ₦500','buff 2B · ₦900','buff 3B · ₦1,200','1B · ₦800','✅ 2B · ₦1,500','30-31B · ₦5,000','continue · ₦1,500 + fee', 'cancel']);
   });
 
   it('tapping + five times edits the same message and consumes zero order numbers until continue', async () => {
