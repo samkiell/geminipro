@@ -165,7 +165,7 @@ describe('commands', () => {
   it('/start greets with buttons and saves the user', async () => {
     await makeBot().handleUpdate(message('/start'));
     expect(tg.sent[0]?.text).toContain('hey 👋 welcome to samkiel subs. Muse tokens, delivered right here after payment.');
-    expect(tg.buttons(tg.sent[0]?.id).map((b) => b.text)).toEqual(['choose Muse bundle', 'prices', 'how it works']);
+    expect(tg.buttons(tg.sent[0]?.id).map((b) => b.text)).toEqual(['choose Muse bundle', 'prices', 'how it works', 'no Muse account yet?']);
     const [user] = await testDb.db.select().from(users).where(eq(users.telegramId, BUYER));
     expect(user).toMatchObject({ username: 'samkieldev', firstName: 'Sam', blocked: false });
   });

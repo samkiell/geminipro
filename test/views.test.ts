@@ -363,6 +363,15 @@ describe('help, start, support, reminder', () => {
     expect(helpView('offer', facts, 'last few links left').text).toContain('🔥 last few links left.');
   });
 
+  it('the setup guide covers TunnelBear Mexico and returning for buff', () => {
+    const setup = helpView('setup', facts, DEFAULT_OFFER_TEXT);
+    expect(setup.text).toContain('download TunnelBear and connect to Mexico');
+    expect(setup.text).toContain('create your Muse account');
+    expect(setup.text).toContain('6-character Muse invite code');
+    expect(setup.text).toContain('come back here, choose a buff');
+    expect(setup.keyboard?.flat().map((b) => b.text)).toContain('choose bundle');
+  });
+
   it('the policy is buff only with no warranty or refund', () => {
     expect(POLICY_TEXT).toContain('no warranty, no refund');
     expect(POLICY_TEXT).not.toContain('VPN');

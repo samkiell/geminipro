@@ -101,6 +101,7 @@ export function startMessage(
         { text: 'prices', data: cb.price() },
         { text: 'how it works', data: cb.help('how') },
       ],
+      [{ text: 'no Muse account yet?', data: cb.help('setup') }],
     ],
   };
 }
@@ -581,7 +582,7 @@ export function priceView(quantity: number, totalNgn: number, facts: UiFacts, pr
 
 export function helpView(page: HelpPage, facts: UiFacts, offerText: string): OutMessage {
   const keyboard: Keyboard = [];
-  if (page === 'how' || page === 'get' || page === 'offer') keyboard.push([{ text: 'choose bundle', data: cb.catalogue }]);
+  if (page === 'setup' || page === 'how' || page === 'get' || page === 'offer') keyboard.push([{ text: 'choose bundle', data: cb.catalogue }]);
   if (page === 'policy' || page === 'plan') keyboard.push([supportButton(facts)]);
   keyboard.push([{ text: '‹ back', data: cb.help('hub') }]);
   return { text: helpPage(page, helpContext(facts, offerText)), keyboard };

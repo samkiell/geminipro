@@ -40,7 +40,7 @@ price: asks the cost (quantity if named)
 history: their orders, "where is my delivery"
 show_order: names an order like GP-1042 (order_no)
 proof: is it real, legit, scam, any doubt
-help: how it works, delivery use, before buying, refunds, expiry
+help: no Muse account setup with TunnelBear Mexico, how it works, delivery use, before buying, refunds, expiry
 owner: samkiel and his work (topic: identity, roles, projects, achievements, services or links)
 shop: where bundles come from, who runs the shop
 support: problem, delivery issue, refund, complaint, wants a human

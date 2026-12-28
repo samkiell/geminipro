@@ -50,7 +50,7 @@ export interface BotDeps {
 }
 
 const MAX_USER_TEXT = 1_000;
-const HELP_PAGES = new Set<string>(['hub', 'how', 'get', 'activate', 'plan', 'policy', 'offer']);
+const HELP_PAGES = new Set<string>(['hub', 'setup', 'how', 'get', 'activate', 'plan', 'policy', 'offer']);
 
 export function registerBot(bot: Bot, deps: BotDeps): void {
   const { db, port, flows, logger } = deps;

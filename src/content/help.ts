@@ -2,7 +2,7 @@
 // Plain text, lowercase, short, no em dashes. The refund and replacement wording here is the
 // one source of truth: the agent and other messages point here instead of restating it.
 
-export type HelpPage = 'how' | 'get' | 'activate' | 'plan' | 'policy' | 'offer';
+export type HelpPage = 'setup' | 'how' | 'get' | 'activate' | 'plan' | 'policy' | 'offer';
 
 export interface HelpContext {
   unitPriceNgn: number;
@@ -15,6 +15,7 @@ export interface HelpContext {
 export const HELP_HUB_TEXT = "how can i help? tap a topic below.";
 
 export const HELP_TOPICS: { page: HelpPage; label: string }[] = [
+  { page: 'setup', label: 'no Muse account yet?' },
   { page: 'how', label: 'how it works' },
   { page: 'get', label: 'what you get' },
   { page: 'activate', label: 'how to activate' },
@@ -27,6 +28,8 @@ export const POLICY_TEXT = 'buff: tokens added to your own Muse account with you
 
 export function helpPage(page: HelpPage, c: HelpContext): string {
   switch (page) {
+    case 'setup':
+      return ['no Muse account yet?','1. download TunnelBear and connect to Mexico','2. keep it on and create your Muse account','3. copy your 6-character Muse invite code','4. come back here, choose a buff and send the code','5. pay, then check your Muse balance when done'].join('\n');
     case 'how':
       return ['how it works','buff: tokens to your own Muse account','1. choose buff 1B, 2B or 3B','2. send your 6-character Muse invite code','3. pay on the secure Bachs checkout','4. tokens land on your account, check your balance','buff 1B ₦500 · buff 2B ₦900 · buff 3B ₦1,200'].join('\n');
     case 'get':

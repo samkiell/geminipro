@@ -133,6 +133,7 @@ export function scriptedTurn(userText: string, c: ScriptedContext): ScriptedActi
     return { kind: 'proof' };
   }
 
+  if (/(no|don'?t have|do not have|haven'?t got|never get|need to (create|open|set ?up)|how (do|to|can) i (create|open|set ?up|get)).{0,30}\b(muse )?account\b|\btunnelbear\b|\bmexico\b/.test(t)) return { kind: 'help', page: 'setup' };
   if (/\b(activate|activation|redeem|how (do|to|can) i use|how e dey work|how to use)\b/.test(t)) return { kind: 'help', page: 'activate' };
   if (/(already (have|get|dey use|on)|existing (plan|subscription)|current (plan|subscription)|google one|ai premium)/.test(t)) {
     return { kind: 'help', page: 'plan' };
