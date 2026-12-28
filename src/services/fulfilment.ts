@@ -1,5 +1,6 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 import { asc, eq, sql } from 'drizzle-orm';
+import { startFundingAnimation, type FundingAnimation } from '../bot/funding-animation.js';
 import { SendError, type TelegramPort } from '../bot/telegram.js';
 import { delayedMessage, linksMessages, type UiFacts } from '../bot/views.js';
 import type { Db } from '../db/client.js';
@@ -33,6 +34,10 @@ export interface FulfilmentDeps {
   onDelivered?: (orderId: string) => Promise<void>;
   /** Waits between tries of one link after out_of_stock, insufficient_funds or a supplier failure. */
   itemRetryDelaysMs?: number[];
+  /** Edit interval for the buff funding animation. Default 2.5s. */
+  fundingAnimationTickMs?: number;
+  /** Wait between Unicodes status polls. Default 3s. */
+  unicodesPollMs?: number;
 }
 
 export type FulfilOutcome = 'not_claimed' | 'delivered' | 'partial' | 'needs_attention' | 'delivery_failed';
@@ -165,6 +170,7 @@ function loadItems(db: Db, orderId: string): Promise<OrderItem[]> {
 async function buyItem(deps: FulfilmentDeps, item: OrderItem, log: Logger, productId: number, order?: Order): Promise<string> {
   const { db } = deps;
   const delays = deps.itemRetryDelaysMs ?? [2_000, 5_000];
+  let funding: FundingAnimation | undefined;
 
   for (let attempt = 0; ; attempt++) {
     await db
@@ -176,6 +182,7 @@ async function buyItem(deps: FulfilmentDeps, item: OrderItem, log: Logger, produ
         if (!deps.unicodes?.configured()) throw Object.assign(new Error('unicodes not configured'), { code: 'not_configured' });
         if (!order.inviteCode) throw Object.assign(new Error('invite code missing'), { code: 'invite_required' });
         const buffB = Number(order.productKey.replace('buff-', '').replace('b', '')) || 1;
+        funding ??= await startFundingAnimation(deps.port, order.telegramId, deps.fundingAnimationTickMs);
         // Resume polling a previous Unicodes order instead of re-POSTing (no idempotency upstream).
         let r = item.resellerOrderCode
           ? await deps.unicodes.getOrder(item.resellerOrderCode)
@@ -184,7 +191,7 @@ async function buyItem(deps: FulfilmentDeps, item: OrderItem, log: Logger, produ
           await db.update(orderItems).set({ resellerOrderCode: r.orderId }).where(eq(orderItems.id, item.id));
         }
         for (let n = 0; r.status === 'pending' && r.orderId && n < 40; n++) {
-          await sleep(3000);
+          await sleep(deps.unicodesPollMs ?? 3000);
           r = await deps.unicodes.getOrder(r.orderId);
         }
         if (r.status !== 'completed') throw Object.assign(new Error(`unicodes ${r.status}`), { code: r.status === 'pending' ? 'supplier_pending' : 'supplier_purchase_failed' });
@@ -192,6 +199,7 @@ async function buyItem(deps: FulfilmentDeps, item: OrderItem, log: Logger, produ
         await db.update(orderItems).set({ status: 'completed', activationLink: value, resellerOrderCode: r.orderId || item.resellerOrderCode, error: null }).where(eq(orderItems.id, item.id));
         await db.insert(events).values({ kind: 'unicodes_order', ref: item.idempotencyKey, payload: { orderId: item.orderId, idx: item.idx, orderCode: r.orderId, buffB } });
         log.info({ idx: item.idx, orderCode: r.orderId, buffB }, 'buff delivered');
+        await funding?.finish(true);
         return 'completed';
       }
       const bought = await deps.reseller.createOrder(productId, item.idempotencyKey);
@@ -227,6 +235,7 @@ async function buyItem(deps: FulfilmentDeps, item: OrderItem, log: Logger, produ
           cooldownKey: 'reseller_key',
         });
       }
+      await funding?.finish(false);
       return code;
     }
   }

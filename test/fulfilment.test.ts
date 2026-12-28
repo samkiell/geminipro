@@ -38,7 +38,7 @@ afterEach(async () => {
   await mock.close();
 });
 
-function deps(overrides: { apiKey?: string; logger?: Logger } = {}): FulfilmentDeps {
+function deps(overrides: { apiKey?: string; logger?: Logger; unicodes?: FulfilmentDeps['unicodes'] } = {}): FulfilmentDeps {
   const logger = overrides.logger ?? createLogger({ level: 'silent' });
   return {
     db: testDb.db,
@@ -61,6 +61,9 @@ function deps(overrides: { apiKey?: string; logger?: Logger } = {}): FulfilmentD
     confettiEffectId: '5046509860389126442',
     onChange: (orderId) => changed.push(orderId),
     itemRetryDelaysMs: [1, 1],
+    fundingAnimationTickMs: 5,
+    unicodesPollMs: 30,
+    unicodes: overrides.unicodes,
   };
 }
 
@@ -288,5 +291,21 @@ describe('fulfil', () => {
     expect(output).toContain(id);
     expect(output).toContain('link bought');
     expect(output).not.toMatch(LINK);
+  });
+
+  it('buff order animates funding dots while Unicodes polls, then done', async () => {
+    const id = await insertOrder(testDb.db, { quantity: 1 });
+    await testDb.db.update(orders).set({ productKey: 'buff-1b', inviteCode: 'ABC123' }).where(eq(orders.id, id));
+    let polls = 0;
+    const unicodes = {
+      configured: () => true,
+      createOrder: async () => ({ supplier: 'unicodes' as const, orderId: 'uni-1', status: 'pending' as const }),
+      getOrder: async () => ({ supplier: 'unicodes' as const, orderId: 'uni-1', status: ++polls < 2 ? ('pending' as const) : ('completed' as const) }),
+    };
+    expect(await fulfil(deps({ unicodes }), id)).toBe('delivered');
+    expect(tg.sent[0]?.text).toBe('⏳ funding your account.');
+    expect(tg.edits.map((e) => e.text)).toContain('⏳ funding your account..');
+    expect(tg.edits.map((e) => e.text)).toContain('✅ done, check your Muse account.');
+    expect(tg.sent.at(-1)?.text).toContain('check your Muse');
   });
 });
