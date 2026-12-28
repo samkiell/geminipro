@@ -87,8 +87,8 @@ describe('buying and draft cart', () => {
     expect(draft[0]?.messageId).toBe(tg.sent[0]?.id);
 
     expect(tg.sent).toHaveLength(1); // One response rule: only the draft card
-    expect(tg.sent[0]?.text).toContain('Muse 2B tokens');
-    expect(tg.buttons(tg.sent[0]?.id).map((b) => b.text)).toEqual(['buff 1B · ₦500','buff 2B · ₦900','buff 3B · ₦1,200','1B · ₦800','✅ 2B · ₦1,500','30-31B · ₦5,000','continue · ₦1,500 + fee', 'cancel']);
+    expect(tg.sent[0]?.text).toContain('Muse ready-made 2B account');
+    expect(tg.buttons(tg.sent[0]?.id).map((b) => b.text)).toEqual(['buff 1B · ₦500','buff 2B · ₦900','buff 3B · ₦1,200','ready 1B · ₦800','✅ ready 2B · ₦1,500','ready 30-31B · ₦5,000','continue · ₦1,500 + fee', 'cancel']);
   });
 
   it('tapping + five times edits the same message and consumes zero order numbers until continue', async () => {
@@ -104,7 +104,7 @@ describe('buying and draft cart', () => {
     expect(ordersBefore).toHaveLength(0);
     expect(checkouts).toHaveLength(0);
     expect(tg.sent).toHaveLength(1); // edited in place
-    expect(tg.get(draftMsgId)?.text).toContain('Muse 30-31B tokens');
+    expect(tg.get(draftMsgId)?.text).toContain('Muse ready-made 30-31B account');
 
     // Now tap continue: exactly ONE order row and ONE checkout are created
     const continueResult = await f.continueDraft(BUYER, draftMsgId);
@@ -119,7 +119,7 @@ describe('buying and draft cart', () => {
 
     // Draft card was edited into payment card, draft row deleted
     expect(tg.sent).toHaveLength(1);
-    expect(tg.get(draftMsgId)?.text).toContain(`order ${ordersAfter[0]?.orderNo} · Muse 30-31B tokens`);
+    expect(tg.get(draftMsgId)?.text).toContain(`order ${ordersAfter[0]?.orderNo} · Muse ready-made 30-31B account`);
     expect(tg.buttons(draftMsgId).map((b) => b.text)).toEqual(['pay now', 'cancel']);
     const draftsAfter = await testDb.db.select().from(orderDrafts).where(eq(orderDrafts.telegramId, BUYER));
     expect(draftsAfter).toHaveLength(0);
@@ -255,7 +255,7 @@ describe('channel gate', () => {
     const recheck2 = await f.recheckGate(BUYER, msgId, 'query_2');
     expect(recheck2).toBe(true);
     // Draft card restored with preserved quantity (3)
-    expect(tg.get(msgId)?.text).toContain('Muse 30-31B tokens');
+    expect(tg.get(msgId)?.text).toContain('Muse ready-made 30-31B account');
   });
 
   it('leaving channel after joining is caught at next purchase', async () => {
@@ -445,13 +445,13 @@ describe('acceptance: buy 3, pay, receive tap-to-copy links, find them in histor
 
     // three tap-to-copy links, in one message, buttons attached
     const delivery = tg.sent.find((m) => m.text.startsWith('🎉 order'));
-    expect(delivery?.text).toContain('Muse 30-31B tokens'); expect(delivery?.text).toContain('mock-muse-account-435'); expect(delivery?.text).toContain('VPN US/Canada');
+    expect(delivery?.text).toContain('Muse ready-made 30-31B account'); expect(delivery?.text).toContain('mock-muse-account-435'); expect(delivery?.text).toContain('VPN US/Canada');
 expect(tg.buttons(delivery?.id).map((b) => b.text)).toContain('need help');
 
     // the payment card itself became "delivered", without buttons; nothing else was sent but the links
     expect(tg.get(cardId)?.text).toContain('delivered');
     expect(tg.get(cardId)?.keyboard).toBeUndefined();
-    expect(tg.sent.filter((m) => m.id > cardId).map((m) => m.text.split('\n')[0])).toEqual([`🎉 order ${order?.orderNo} delivered · Muse 30-31B tokens`]);
+    expect(tg.sent.filter((m) => m.id > cardId).map((m) => m.text.split('\n')[0])).toEqual([`🎉 order ${order?.orderNo} delivered · Muse ready-made 30-31B account`]);
     expect((await getOrder(testDb.db, order?.id ?? '')).status).toBe('delivered');
 
     // history shows it; opening it offers the links again

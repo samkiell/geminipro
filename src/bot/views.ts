@@ -98,7 +98,8 @@ export function startMessage(
   return {
     text: [
       greeting,
-      '1B ₦800 · 2B ₦1,500 · 30-31B ₦5,000 + fee.',
+      'buff to your own account: 1B ₦500 · 2B ₦900 · 3B ₦1,200 + fee.',
+      'ready-made accounts: 1B ₦800 · 2B ₦1,500 · 30-31B ₦5,000 + fee.',
       `🔥 ${offerText}`,
     ].join('\n'),
     keyboard: [
@@ -113,7 +114,7 @@ export function startMessage(
 
 export function catalogueCard(products: CatalogueProduct[]): OutMessage {
   return {
-    text: ['samkiel subs', 'choose your Muse bundle:', ...products.map((p) => `${p.shortLabel} · ${naira(p.priceNgn)} + fee`), 'buff = tokens to your own account (invite code). ready-made = account/OTP login, VPN US/Canada, no warranty.'].join('\n'),
+    text: ['samkiel subs', 'choose your Muse bundle:', ...products.map((p) => `${p.shortLabel} · ${naira(p.priceNgn)} + fee`), 'buff (main) = tokens to your own account, send invite code. ready-made (secondary) = account/OTP login, VPN US/Canada, no warranty.'].join('\n'),
     keyboard: [...products.map((p) => [{ text: `${p.shortLabel} · ${naira(p.priceNgn)}`, data: cb.buy(p.key) }]), [{ text: 'how it works', data: cb.help('how') }]],
   };
 }
@@ -153,7 +154,7 @@ export function draftCard({ quantity: _q, unitPriceNgn, totalNgn, maxQuantity: _
     text: [
       product ? product.label : 'choose your Muse bundle',
       `${naira(unitPriceNgn)} + fee`,
-      product?.deliveryNote ?? 'delivery is a ready-made Muse account or OTP login. use VPN US/Canada, do not change account info or password. no warranty, no refund.',
+      product?.deliveryNote ?? 'buff: tokens to your own Muse account with invite code. ready-made: account/OTP login, VPN US/Canada, no warranty, no refund.',
       `🔥 ${offerText}`,
     ].join('\n'),
     keyboard,
@@ -569,7 +570,7 @@ export function inviteView({ link, threshold, maxRewards, qualified, earned, cap
 /** Bundle price with a buy button. `totalNgn` already includes the fee when grossed up. */
 export function priceView(quantity: number, totalNgn: number, facts: UiFacts, product?: CatalogueProduct): OutMessage {
   const total = facts.grossUp ? `${naira(totalNgn)} in total` : `${naira(totalNgn)} + fee`;
-  return { text: `${product?.label ?? 'Muse 30-31B tokens'} is ${total}. delivery lands here after payment.\n1B ₦800 · 2B ₦1,500 · 30-31B ₦5,000 + fee`, keyboard: [[{ text: 'choose bundle', data: cb.catalogue }]] };
+  return { text: `${product?.label ?? 'Muse buff 1B, your account'} is ${total}. buff lands on your own account after payment.\nbuff 1B ₦500 · buff 2B ₦900 · buff 3B ₦1,200 + fee\nready-made 1B ₦800 · 2B ₦1,500 · 30-31B ₦5,000 + fee`, keyboard: [[{ text: 'choose bundle', data: cb.catalogue }]] };
 }
 
 export function helpView(page: HelpPage, facts: UiFacts, offerText: string): OutMessage {

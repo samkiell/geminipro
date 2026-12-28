@@ -49,9 +49,9 @@ export const OWNER: Record<OwnerTopic, readonly string[]> = {
     'email: hello@samkiel.dev',
   ],
   shop: [
-    'samkiel subs sells Muse token bundles: 1B, 2B and 30-31B.',
-    'delivery is a ready-made Muse account or OTP login from a supplier. the shop is not affiliated with Meta or Muse.',
-    'use VPN US/Canada, do not change account info or password, and save the delivery immediately. no warranty, no refund.',
+    'samkiel subs sells Muse tokens. main is buff: 1B, 2B and 3B added to your own Muse account with your invite code. ready-made accounts are secondary: 1B, 2B and 30-31B.',
+    'buff tokens land on your own Muse account. ready-made delivery is an account or OTP login from a supplier. the shop is not affiliated with Meta or Muse.',
+    'ready-made only: use VPN US/Canada, do not change account info or password, save delivery immediately. no warranty, no refund.',
     'problems are handled on whatsapp support. the refund and replacement rules are in /help under refunds and expiry.',
   ],
 };

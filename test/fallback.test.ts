@@ -35,7 +35,7 @@ describe('scripted fallback understands what buyers want', () => {
 
   it('answers price, legit, who made you, support and cancel', () => {
     const price = turn('how much');
-    expect(price).toMatchObject({ kind: 'reply', text: expect.stringContaining('1B ₦800') });
+    expect(price).toMatchObject({ kind: 'reply', text: expect.stringContaining('buff to your own account: 1B ₦500') });
     expect(turn('how much for 30b')).toMatchObject({ kind: 'reply', text: expect.stringContaining('30-31B ₦5,000') });
     expect(turn('wetin be the price', pcm)).toMatchObject({ text: expect.stringContaining('30-31B ₦5,000') });
     expect(turn('is this legit?')).toEqual({ kind: 'proof' });
@@ -76,7 +76,7 @@ describe('scripted fallback understands what buyers want', () => {
         for (let i = 0; i < 20; i++) {
           const reply = scriptedTurn(text, { lang, facts });
           if (reply.kind !== 'reply' && reply.kind !== 'lead') continue;
-          expect(reply.text.replace(/SAMKIEL|Muse|30-31B|1B|2B/g, '')).toBe(reply.text.replace(/SAMKIEL|Muse|30-31B|1B|2B/g, '').toLowerCase());
+          expect(reply.text.replace(/SAMKIEL|Muse|30-31B|1B|2B|3B/g, '')).toBe(reply.text.replace(/SAMKIEL|Muse|30-31B|1B|2B|3B/g, '').toLowerCase());
           expect(reply.text).not.toMatch(/[–—]/);
           expect(reply.text).not.toMatch(/29 oct|2026/i);
         }

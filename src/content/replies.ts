@@ -2,7 +2,7 @@
 // no em dashes. Prices and numbers are filled in by code.
 
 /** Sent before the proof album, word for word (Prompt C section 6). */
-export const PROOF_INTRO = "samkiel subs sells Muse token bundles through a supplier. this shop is not run by Meta or Muse.";
+export const PROOF_INTRO = "samkiel subs adds Muse tokens to your own account (buff, main) and also sells ready-made accounts through a supplier. this shop is not run by Meta or Muse.";
 
 /** On the first photo of the proof album. */
 export const PROOF_CAPTION = 'past buyer proof, personal details hidden';

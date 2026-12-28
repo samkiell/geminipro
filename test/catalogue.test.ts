@@ -22,9 +22,9 @@ describe('samkiel subs catalogue', () => {
   it('offers buff 1-3B plus three ready-made bundles', () => {
     expect(DEFAULT_CATALOGUE.filter((p) => p.kind === 'buff-invite').map((p) => [p.key, p.priceNgn])).toEqual([['buff-1b', 500], ['buff-2b', 900], ['buff-3b', 1200]]);
     expect(DEFAULT_CATALOGUE.filter((p) => p.kind === 'ready-account').map(({ key, category, label, priceNgn, costUsdCents, supplierProductId, enabled }) => ({ key, category, label, priceNgn, costUsdCents, supplierProductId, enabled }))).toEqual([
-      { key: 'muse-1b', category: 'muse', label: 'Muse 1B tokens', priceNgn: 800, costUsdCents: 21, supplierProductId: 356, enabled: true },
-      { key: 'muse-2b', category: 'muse', label: 'Muse 2B tokens', priceNgn: 1500, costUsdCents: 43, supplierProductId: 452, enabled: true },
-      { key: 'muse-30b', category: 'muse', label: 'Muse 30-31B tokens', priceNgn: 5000, costUsdCents: 146, supplierProductId: 435, enabled: true },
+      { key: 'muse-1b', category: 'muse', label: 'Muse ready-made 1B account', priceNgn: 800, costUsdCents: 21, supplierProductId: 356, enabled: true },
+      { key: 'muse-2b', category: 'muse', label: 'Muse ready-made 2B account', priceNgn: 1500, costUsdCents: 43, supplierProductId: 452, enabled: true },
+      { key: 'muse-30b', category: 'muse', label: 'Muse ready-made 30-31B account', priceNgn: 5000, costUsdCents: 146, supplierProductId: 435, enabled: true },
     ]);
     for (const product of DEFAULT_CATALOGUE.filter((p) => p.kind === 'ready-account')) {
       expect(product.deliveryNote).toContain('VPN US/Canada');

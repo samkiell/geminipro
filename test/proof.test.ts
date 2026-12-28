@@ -53,7 +53,7 @@ describe('proof screenshots', () => {
     expect(await p.send(42)).toBe('sent');
     expect(tg.sent[0]?.text).toBe(PROOF_INTRO);
     expect(PROOF_INTRO).toBe(
-      "samkiel subs sells Muse token bundles through a supplier. this shop is not run by Meta or Muse.",
+      "samkiel subs adds Muse tokens to your own account (buff, main) and also sells ready-made accounts through a supplier. this shop is not run by Meta or Muse.",
     );
     expect(tg.albums[0]).toEqual({ chatId: 42, photos: [{ path: join(dir, 'a.jpg') }, { path: join(dir, 'b.jpg') }], caption: PROOF_CAPTION });
     expect(tg.buttons(tg.sent.at(-1)?.id).map((b) => b.text)).toEqual(['buy now', 'whatsapp support']);

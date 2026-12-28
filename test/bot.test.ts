@@ -189,7 +189,7 @@ describe('commands', () => {
 
   it('/buy 3 shows the draft card for 3', async () => {
     await makeBot().handleUpdate(message('/buy 30b'));
-    expect(tg.sent[0]?.text).toContain('Muse 30-31B tokens');
+    expect(tg.sent[0]?.text).toContain('Muse ready-made 30-31B account');
     expect(tg.sent).toHaveLength(1);
   });
 
@@ -283,7 +283,7 @@ describe('chat: one model call at most, often none', () => {
 
     // buy: clamped to the most per order
     const buy = await say({ intent: 'buy', quantity: 50, reply: '' });
-    expect(buy.find((m) => m.text.startsWith('Muse'))?.text).toContain('Muse 30-31B');
+    expect(buy.find((m) => m.text.startsWith('Muse'))?.text).toContain('Muse ready-made 30-31B account');
     // history
     const history = (await say({ intent: 'history', reply: '' })).at(-1)?.keyboard?.flat() ?? [];
     expect(history.some((b) => /^GP-\d+ · 1 bundle · .* · delivered ✅$/.test(b.text))).toBe(true);
@@ -325,7 +325,7 @@ describe('chat: one model call at most, often none', () => {
     const bot = makeBot();
     groq.respond(() => ({ content: 'not json at all' }));
     await bot.handleUpdate(message('can i get two of them please'));
-    expect(tg.sent[0]?.text).toContain('Muse 30-31B tokens');
+    expect(tg.sent[0]?.text).toContain('Muse ready-made 30-31B account');
     groq.respond(() => ({ status: 429, headers: { 'retry-after': '60' } }));
     await bot.handleUpdate(message('blah blah something random'));
     expect(tg.buttons(tg.sent.at(-1)?.id).map((b) => b.text)).toEqual(['choose a bundle', 'price', 'see proof', 'support']);
@@ -380,9 +380,9 @@ describe('button taps', () => {
     const bot = makeBot();
     await bot.handleUpdate(message('/buy 30b'));
     const cardId = tg.sent[0]?.id ?? 0;
-    const plus = tg.buttons(cardId).find((b) => b.text.startsWith('2B'));
+    const plus = tg.buttons(cardId).find((b) => b.text.startsWith('ready 2B'));
     await bot.handleUpdate(tap(plus && 'data' in plus ? plus.data : '', cardId));
-    expect(tg.get(cardId)?.text).toContain('Muse 2B tokens');
+    expect(tg.get(cardId)?.text).toContain('Muse ready-made 2B account');
     expect(tg.sent).toHaveLength(1);
 
     // Cancel draft to test expired button tap
