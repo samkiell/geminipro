@@ -51,8 +51,8 @@ export function quantityIn(text: string): number | undefined {
 export function fallbackButtons(facts: UiFacts): Keyboard {
   return [
     [
-      { text: 'choose a bundle', data: cb.buy(1) },
-      { text: 'price', data: cb.price(1) },
+      { text: 'choose buff', data: cb.buy('buff-1b') },
+      { text: 'price', data: cb.price('buff-1b') },
     ],
     [
       { text: 'see proof', data: cb.proof },
@@ -147,8 +147,8 @@ export function scriptedTurn(userText: string, c: ScriptedContext): ScriptedActi
 
   if (/(how much|price|cost|amount|naira|₦|hw much|wetin be (the )?price|how far (the )?price)/.test(t)) {
     const text = pcm
-      ? 'buff to your own account na 1B ₦500, 2B ₦900, 3B ₦1,200. ready-made account na 1B ₦800, 2B ₦1,500, 30-31B ₦5,000. plus small checkout fee. tap below choose one.'
-      : 'buff to your own account: 1B ₦500, 2B ₦900, 3B ₦1,200. ready-made accounts: 1B ₦800, 2B ₦1,500, 30-31B ₦5,000. plus a small checkout fee. tap below to choose one.';
+      ? 'buff to your own account na 1B ₦500, 2B ₦900, 3B ₦1,200. tap below choose one.'
+      : 'buff to your own account: 1B ₦500, 2B ₦900, 3B ₦1,200. tap below to choose one.';
     return { kind: 'reply', text, keyboard: [[{ text: 'choose bundle', data: cb.catalogue }]] };
   }
 
@@ -213,7 +213,7 @@ export function scriptedTurn(userText: string, c: ScriptedContext): ScriptedActi
             'i no too understand, but i fit sell you Muse bundle sharp sharp. tap below.',
             'use /buy to buy, /history to see your orders, /help if you need help.',
             'na Muse token bundle i dey sell. tap below make we start.',
-            'buff 1B to your own account na ₦500 plus fee. tap below make you buy, or send /help.',
+            'buff 1B to your own account na ₦500. tap below make you buy, or send /help.',
           ]
         : [
             'i can help you buy a Muse token bundles. tap choose a bundle below, or send /buy.',
@@ -222,7 +222,7 @@ export function scriptedTurn(userText: string, c: ScriptedContext): ScriptedActi
             'you can buy with /buy, see your orders with /history, or get help with /help.',
             "i'm the Muse token bundle shop. tap choose a bundle, or ask about price, delivery or your order.",
             "here's what i can do: sell you a Muse bundle, show your orders, or explain how it works. tap below.",
-            'need Muse tokens? buff to your own account starts at ₦500 plus fee. tap below to start.',
+            'need Muse tokens? buff to your own account starts at ₦500. tap below to start.',
             "i'm best at selling Muse token bundles 🙂 tap below, or send /help for how it works.",
             'quick menu below: choose a bundle, check your orders, or see how it works.',
             'want Muse tokens? tap choose a bundle below.',

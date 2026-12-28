@@ -60,10 +60,10 @@ export function createResponder(deps: ResponderDeps) {
     switch (effectiveIntent(d, turn.userText)) {
       case 'buy': {
         // UI intent: show only the card. Drop the model's reply (one response per action §1).
-        const key = productKeyFromText(turn.userText) ?? 'muse-30b'; await flows.startBuy(id, key); return `[showed ${key} order card]`; }
+        const key = productKeyFromText(turn.userText) ?? 'buff-1b'; await flows.startBuy(id, key); return `[showed ${key} order card]`; }
       case 'price': {
         // UI intent: show only the price card.
-        const view = priceView(1, priceFor(1, deps.pricing, 5000).totalNgn, facts);
+        const view = priceView(1, priceFor(1, deps.pricing, 500).totalNgn, facts);
         await deps.reply(id, view.text, view.keyboard);
         return view.text;
       }
@@ -130,7 +130,7 @@ export function createResponder(deps: ResponderDeps) {
     const action = scriptedTurn(turn.userText, { lang: turn.lang, facts, pick: deps.pick(turn.telegramId) });
     switch (action.kind) {
       case 'buy': {
-        const key = productKeyFromText(turn.userText) ?? 'muse-30b'; await flows.startBuy(turn.telegramId, key); return `[showed ${key} order card]`; }
+        const key = productKeyFromText(turn.userText) ?? 'buff-1b'; await flows.startBuy(turn.telegramId, key); return `[showed ${key} order card]`; }
       case 'history':
         await flows.showHistory(turn.telegramId, 1);
         return '[showed their order history]';

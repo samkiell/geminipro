@@ -115,6 +115,6 @@ describe('reminders and nudges', () => {
     expect(await sendPaymentNudges(deps)).toBe(1);
     expect(await sendPaymentNudges(deps)).toBe(0);
     expect(tg.sent[0]?.text).toContain('still open');
-    expect(tg.buttons(tg.sent[0]?.id)).toEqual([{ text: 'pay ₦3,500 + fee', url: 'https://pay.test/x' }]);
+    expect(tg.buttons(tg.sent[0]?.id)).toEqual([{ text: 'pay ₦3,500', url: 'https://pay.test/x' }]);
   });
 });

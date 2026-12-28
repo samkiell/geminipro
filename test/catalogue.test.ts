@@ -19,12 +19,12 @@ const baseEnv = {
 };
 
 describe('samkiel subs catalogue', () => {
-  it('offers buff 1-3B plus three ready-made bundles', () => {
+  it('offers buff 1-3B and keeps ready-made bundles disabled', () => {
     expect(DEFAULT_CATALOGUE.filter((p) => p.kind === 'buff-invite').map((p) => [p.key, p.priceNgn])).toEqual([['buff-1b', 500], ['buff-2b', 900], ['buff-3b', 1200]]);
     expect(DEFAULT_CATALOGUE.filter((p) => p.kind === 'ready-account').map(({ key, category, label, priceNgn, costUsdCents, supplierProductId, enabled }) => ({ key, category, label, priceNgn, costUsdCents, supplierProductId, enabled }))).toEqual([
-      { key: 'muse-1b', category: 'muse', label: 'Muse ready-made 1B account', priceNgn: 800, costUsdCents: 21, supplierProductId: 356, enabled: true },
-      { key: 'muse-2b', category: 'muse', label: 'Muse ready-made 2B account', priceNgn: 1500, costUsdCents: 43, supplierProductId: 452, enabled: true },
-      { key: 'muse-30b', category: 'muse', label: 'Muse ready-made 30-31B account', priceNgn: 5000, costUsdCents: 146, supplierProductId: 435, enabled: true },
+      { key: 'muse-1b', category: 'muse', label: 'Muse ready-made 1B account', priceNgn: 800, costUsdCents: 21, supplierProductId: 356, enabled: false },
+      { key: 'muse-2b', category: 'muse', label: 'Muse ready-made 2B account', priceNgn: 1500, costUsdCents: 43, supplierProductId: 452, enabled: false },
+      { key: 'muse-30b', category: 'muse', label: 'Muse ready-made 30-31B account', priceNgn: 5000, costUsdCents: 146, supplierProductId: 435, enabled: false },
     ]);
     for (const product of DEFAULT_CATALOGUE.filter((p) => p.kind === 'ready-account')) {
       expect(product.deliveryNote).toContain('VPN US/Canada');
@@ -35,16 +35,17 @@ describe('samkiel subs catalogue', () => {
 
   it('keeps Gemini as a disabled legacy category for old orders', () => {
     const catalogue = catalogueFromConfig(loadConfig(baseEnv));
-    expect(enabledProducts(catalogue).map((p) => p.key)).toEqual(['muse-1b', 'muse-2b', 'muse-30b']); // buff disabled without UNICODES_API_KEY
+    expect(enabledProducts(catalogue).map((p) => p.key)).toEqual([]); // buff needs UNICODES_API_KEY, ready-made disabled
     expect(catalogue.find((p) => p.key === 'gemini-18m')).toMatchObject({ category: 'gemini', enabled: false, supplierProductId: 1 });
   });
 
   it('parses bundle names without treating plain quantities as bundles', () => {
-    expect(productKeyFromText('i need 1b')).toBe('muse-1b');
-    expect(productKeyFromText('2 billion please')).toBe('muse-2b');
+    expect(productKeyFromText('i need 1b')).toBe('buff-1b');
+    expect(productKeyFromText('2 billion please')).toBe('buff-2b');
     expect(productKeyFromText('buy 10B')).toBeUndefined();
-    expect(productKeyFromText('30-31b')).toBe('muse-30b');
-    expect(productKeyFromText('31 billion')).toBe('muse-30b');
+    expect(productKeyFromText('30-31b')).toBeUndefined();
+    expect(productKeyFromText('31 billion')).toBeUndefined();
+    expect(productKeyFromText('3b')).toBe('buff-3b');
     expect(productKeyFromText('i need 3')).toBeUndefined();
   });
 

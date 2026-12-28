@@ -36,8 +36,8 @@ describe('scripted fallback understands what buyers want', () => {
   it('answers price, legit, who made you, support and cancel', () => {
     const price = turn('how much');
     expect(price).toMatchObject({ kind: 'reply', text: expect.stringContaining('buff to your own account: 1B ₦500') });
-    expect(turn('how much for 30b')).toMatchObject({ kind: 'reply', text: expect.stringContaining('30-31B ₦5,000') });
-    expect(turn('wetin be the price', pcm)).toMatchObject({ text: expect.stringContaining('30-31B ₦5,000') });
+    expect(turn('how much for 30b')).toMatchObject({ kind: 'reply', text: expect.stringContaining('3B ₦1,200') });
+    expect(turn('wetin be the price', pcm)).toMatchObject({ text: expect.stringContaining('3B ₦1,200') });
     expect(turn('is this legit?')).toEqual({ kind: 'proof' });
     expect(turn('i dont believe you')).toEqual({ kind: 'proof' });
     const who = turn('who made you');

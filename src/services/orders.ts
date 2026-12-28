@@ -75,6 +75,7 @@ export async function createOrder(
   const pending = await findPendingOrder(db, telegramId);
   if (pending) return { ok: false, reason: 'pending_exists', order: pending };
 
+  if (product && !product.enabled) return { ok: false, reason: 'unavailable', maxQuantity: 0 };
   if (product?.kind === 'buff-invite' && !inviteCode) return { ok: false, reason: 'unavailable', maxQuantity: 0 };
   let maxQuantity: number;
   if (product?.kind === 'buff-invite') maxQuantity = 1;

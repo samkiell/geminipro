@@ -147,7 +147,7 @@ describe('prompt', () => {
   it('the context block carries price, stock, offer and the buyer, last and short', () => {
     expect(context).toBe(
       [
-        'prices: buff own account 1B ₦500, 2B ₦900, 3B ₦1,200 + fee. ready-made 1B ₦800, 2B ₦1,500, 30-31B ₦5,000 + fee. one bundle per order.',
+        'prices: buff own account 1B ₦500, 2B ₦900, 3B ₦1,200. one bundle per order.',
         'stock: can sell up to 10 now. offer: offer ending very soon.',
         'support: whatsapp 08087357158.',
         'buyer: tunde, new, no orders yet. writes english.',

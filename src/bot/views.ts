@@ -33,7 +33,7 @@ export const watDateTime = (d: Date) => `${watDate(d)}, ${watTime(d)} wat`;
 // that the order belongs to whoever tapped.
 export const cb = {
   noop: 'n',
-  buy: (product: string | number = 'muse-30b') => `b:${product}`,
+  buy: (product: string | number = 'buff-1b') => `b:${product}`,
   catalogue: 'cat',
   qty: (orderId: string, quantity: number) => `q:${orderId}:${quantity}`,
   draftQty: (product: string | number) => `dq:${product}`,
@@ -47,7 +47,7 @@ export const cb = {
   help: (page: HelpPage | 'hub') => `hp:${page}`,
   activated: (orderId: string) => `a:y:${orderId}`,
   activationHelp: (orderId: string) => `a:h:${orderId}`,
-  price: (product: string | number = 'muse-30b') => `pr:${product}`,
+  price: (product: string | number = 'buff-1b') => `pr:${product}`,
   proof: 'pf',
   invite: 'inv',
   // Same, but edits the tapped message (help hub) instead of sending a new one.
@@ -69,14 +69,9 @@ export function supportButton(facts: UiFacts, orderNo?: string, label = 'need he
   return { text: label, url: supportUrl(facts.supportIntl, orderNo) };
 }
 
-export function feeLine(_facts: UiFacts): string {
-  return 'plus a small payment fee at checkout';
-}
-
 export function helpContext(facts: UiFacts, offerText: string): HelpContext {
   return {
     unitPriceNgn: facts.unitPriceNgn,
-    feeLine: feeLine(facts),
     supportLocal: facts.supportLocal,
     offerText,
     maxQtyPerOrder: facts.maxQtyPerOrder,
@@ -89,7 +84,7 @@ export function helpContext(facts: UiFacts, offerText: string): HelpContext {
 export function startMessage(
   firstName: string | undefined,
   facts: UiFacts,
-  offerText: string,
+  _offerText: string,
   returning = false,
 ): OutMessage {
   const greeting = returning && firstName
@@ -98,9 +93,7 @@ export function startMessage(
   return {
     text: [
       greeting,
-      'buff to your own account: 1B ₦500 · 2B ₦900 · 3B ₦1,200 + fee.',
-      'ready-made accounts: 1B ₦800 · 2B ₦1,500 · 30-31B ₦5,000 + fee.',
-      `🔥 ${offerText}`,
+      'buff to your own account: 1B ₦500 · 2B ₦900 · 3B ₦1,200.',
     ].join('\n'),
     keyboard: [
       [{ text: 'choose Muse bundle', data: cb.catalogue }],
@@ -112,25 +105,26 @@ export function startMessage(
   };
 }
 
-export function catalogueCard(products: CatalogueProduct[]): OutMessage {
+export function catalogueCard(allProducts: CatalogueProduct[]): OutMessage {
+  const products = allProducts.filter((p) => p.enabled && p.kind === 'buff-invite');
   return {
-    text: ['samkiel subs', 'choose your Muse bundle:', ...products.map((p) => `${p.shortLabel} · ${naira(p.priceNgn)} + fee`), 'buff (main) = tokens to your own account, send invite code. ready-made (secondary) = account/OTP login, VPN US/Canada, no warranty.'].join('\n'),
-    keyboard: [...products.map((p) => [{ text: `${p.shortLabel} · ${naira(p.priceNgn)}`, data: cb.buy(p.key) }]), [{ text: 'how it works', data: cb.help('how') }]],
+    text: 'choose your Muse buff:',
+    keyboard: products.map((p) => [{ text: `${p.shortLabel} · ${naira(p.priceNgn)}`, data: cb.buy(p.key) }]),
   };
 }
 
 // ---------------------------------------------------------------- summary card (before payment)
 
 export interface SummaryInput {
-  order: Pick<Order, 'id' | 'orderNo' | 'quantity' | 'unitPriceNgn' | 'feeNgn' | 'amountNgn' | 'checkoutUrl'> & Partial<Pick<Order,'productLabel'>>;
+  order: Pick<Order, 'id' | 'orderNo' | 'quantity' | 'unitPriceNgn' | 'feeNgn' | 'amountNgn' | 'checkoutUrl'> & Partial<Pick<Order,'productLabel' | 'productKey'>>;
   /** Most this buyer can have in this order right now. */
   maxQuantity: number;
   offerText: string;
   facts: UiFacts;
 }
 
-export function payLabel(order: Pick<Order, 'amountNgn'>, facts: UiFacts): string {
-  return facts.grossUp ? naira(order.amountNgn) : `${naira(order.amountNgn)} + fee`;
+export function payLabel(order: Pick<Order, 'amountNgn'>, _facts: UiFacts): string {
+  return naira(order.amountNgn);
 }
 
 export interface DraftCardInput {
@@ -140,22 +134,23 @@ export interface DraftCardInput {
   unitPriceNgn: number;
   totalNgn: number;
   maxQuantity: number;
-  offerText: string;
+  offerText?: string;
+  inviteCode?: string | null;
   facts: UiFacts;
 }
 
-export function draftCard({ quantity: _q, unitPriceNgn, totalNgn, maxQuantity: _maxQuantity, offerText, facts, product, products = [] }: DraftCardInput): OutMessage {
+export function draftCard({ totalNgn, product, products: allProducts = [], inviteCode }: DraftCardInput): OutMessage {
+  const products = allProducts.filter((p) => p.enabled && p.kind === 'buff-invite');
   const keyboard: Keyboard = [
     ...products.map((p) => [{ text: `${p.key === product?.key ? '✅ ' : ''}${p.shortLabel} · ${naira(p.priceNgn)}`, data: cb.draftQty(p.key) }]),
-    [{ text: `continue · ${facts.grossUp ? naira(totalNgn) : `${naira(totalNgn)} + fee`}`, data: cb.continuePay() }],
+    [{ text: `${inviteCode ? 'continue to pay' : 'continue'} · ${naira(totalNgn)}`, data: cb.continuePay() }],
     [{ text: 'cancel', data: cb.cancelDraft }],
   ];
   return {
     text: [
-      product ? product.label : 'choose your Muse bundle',
-      `${naira(unitPriceNgn)} + fee`,
-      product?.deliveryNote ?? 'buff: tokens to your own Muse account with invite code. ready-made: account/OTP login, VPN US/Canada, no warranty, no refund.',
-      `🔥 ${offerText}`,
+      product ? `${product.shortLabel} · ${naira(product.priceNgn)}` : 'choose your Muse buff:',
+      'tokens added to your own Muse account.',
+      inviteCode ? `invite code ${inviteCode} saved ✅` : 'send your 6-character invite code, then tap continue.',
     ].join('\n'),
     keyboard,
   };
@@ -167,9 +162,9 @@ export interface PaymentCardInput {
   now?: Date;
 }
 
-export function paymentCard({ order, facts, now = new Date() }: PaymentCardInput): OutMessage {
+export function paymentCard({ order, now = new Date() }: PaymentCardInput): OutMessage {
   const expiresAt = order.expiresAt ?? new Date(now.getTime() + 15 * 60 * 1000);
-  const total = facts.grossUp ? naira(order.amountNgn) : `${naira(order.amountNgn)} + fee`;
+  const total = naira(order.amountNgn);
   const timeWat = watTime(expiresAt);
   const remainingSec = Math.max(0, Math.floor((expiresAt.getTime() - now.getTime()) / 1000));
   const mm = String(Math.floor(remainingSec / 60)).padStart(2, '0');
@@ -199,7 +194,7 @@ export function gateCard(channelUrl: string): OutMessage {
   };
 }
 
-export function summaryCard({ order, maxQuantity, offerText, facts }: SummaryInput): OutMessage {
+export function summaryCard({ order, maxQuantity, facts }: SummaryInput): OutMessage {
   const q = order.quantity;
   const keyboard: Keyboard = [
     [
@@ -217,9 +212,8 @@ export function summaryCard({ order, maxQuantity, offerText, facts }: SummaryInp
   return {
     text: [
       `${order.productLabel ?? 'Muse tokens'}`,
-      `${naira(order.unitPriceNgn)} each + fee`,
-      'use VPN US/Canada. do not change account info or password. no warranty, no refund.',
-      `🔥 ${offerText}`,
+      `${naira(order.unitPriceNgn)} each`,
+      order.productKey?.startsWith('buff-') || order.productLabel?.toLowerCase().includes('buff') ? 'tokens land on your own Muse account. check your balance when done. no warranty, no refund.' : 'use VPN US/Canada. do not change account info or password. no warranty, no refund.',
     ].join('\n'),
     keyboard,
   };
@@ -260,8 +254,8 @@ export type StatusOrder = Pick<
   Partial<Pick<Order, 'source'>>;
 
 const isFree = (order: Partial<Pick<Order, 'source'>>) => order.source === 'referral_reward';
-const amountLine = (order: StatusOrder, facts: UiFacts, paid = '') =>
-  isFree(order) ? 'free referral bundle 🎁' : `${naira(order.amountNgn)}${paid}${facts.grossUp ? '' : ' + fee'}`;
+const amountLine = (order: StatusOrder, _facts: UiFacts, paid = '') =>
+  isFree(order) ? 'free referral bundle 🎁' : `${naira(order.amountNgn)}${paid}`;
 
 export function renderStatus(order: StatusOrder, facts: UiFacts): OutMessage {
   const q = order.quantity;
@@ -569,8 +563,8 @@ export function inviteView({ link, threshold, maxRewards, qualified, earned, cap
 
 /** Bundle price with a buy button. `totalNgn` already includes the fee when grossed up. */
 export function priceView(quantity: number, totalNgn: number, facts: UiFacts, product?: CatalogueProduct): OutMessage {
-  const total = facts.grossUp ? `${naira(totalNgn)} in total` : `${naira(totalNgn)} + fee`;
-  return { text: `${product?.label ?? 'Muse buff 1B, your account'} is ${total}. buff lands on your own account after payment.\nbuff 1B ₦500 · buff 2B ₦900 · buff 3B ₦1,200 + fee\nready-made 1B ₦800 · 2B ₦1,500 · 30-31B ₦5,000 + fee`, keyboard: [[{ text: 'choose bundle', data: cb.catalogue }]] };
+  const total = facts.grossUp ? `${naira(totalNgn)} in total` : naira(totalNgn);
+  return { text: `${product?.label ?? 'Muse buff 1B, your account'} is ${total}. buff lands on your own account after payment.\nbuff 1B ₦500 · buff 2B ₦900 · buff 3B ₦1,200`, keyboard: [[{ text: 'choose bundle', data: cb.catalogue }]] };
 }
 
 export function helpView(page: HelpPage, facts: UiFacts, offerText: string): OutMessage {

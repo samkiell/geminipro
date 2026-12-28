@@ -21,7 +21,6 @@ import { createErrorAlerts } from './services/error-alerts.js';
 import { createFulfilment } from './services/fulfilment.js';
 import { saveLead } from './services/leads.js';
 import { createNotifier, type Notify } from './services/notifier.js';
-import { reservedUnits } from './services/orders.js';
 import { pricingFromConfig } from './services/pricing.js';
 import { createProof, seedProof } from './services/proof.js';
 import { createCountdownRunner } from './services/countdown.js';
@@ -203,7 +202,7 @@ async function main(): Promise<void> {
     availability: async () => {
       if (await isPaused(db)) return { canSell: false, maxQuantity: 0, reason: 'sales are paused' };
       if (config.SALES_CUTOFF && new Date() >= config.SALES_CUTOFF) return { canSell: false, maxQuantity: 0, reason: 'sales have closed' };
-      return reseller.getAvailability(await reservedUnits(db));
+      return config.UNICODES_API_KEY ? { canSell: true, maxQuantity: 1 } : { canSell: false, maxQuantity: 0, reason: 'buff unavailable' };
     },
   });
   const proofDir = fileURLToPath(new URL('../assets/proof', import.meta.url));

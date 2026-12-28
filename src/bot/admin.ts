@@ -212,7 +212,7 @@ export function registerAdmin(bot: Bot, deps: AdminDeps): void {
       text: [
         `${order.orderNo} · ${order.status.replace('_', ' ')}${order.activatedConfirmedAt ? ' · activated ✅' : ''}`,
         `buyer: ${user?.username ? `@${user.username}` : (user?.firstName ?? '')} (${order.telegramId})${user?.blocked ? ' · blocked the bot' : ''}`,
-        `${order.quantity} links · ${naira(order.amountNgn)}${deps.facts.grossUp ? '' : ' + fee'}`,
+        `${order.quantity} links · ${naira(order.amountNgn)}`,
         `ordered ${watDateTime(order.createdAt)}${order.paidAt ? ` · paid ${watDateTime(order.paidAt)}` : ''}${order.deliveredAt ? ` · delivered ${watDateTime(order.deliveredAt)}` : ''}`,
         ...itemLines,
         ...(order.error ? [`error: ${order.error}`] : []),

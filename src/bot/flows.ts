@@ -316,8 +316,8 @@ export function createFlows(deps: FlowDeps) {
   }
 
   /** /buy, the buy buttons, the agent and the scripted fallback all start here. */
-  async function startBuy(telegramId: number, requested: number | ProductKey = 'muse-30b'): Promise<BuyOutcome> {
-    const product = selected(typeof requested === 'string' ? requested : 'muse-30b');
+  async function startBuy(telegramId: number, requested: number | ProductKey = 'buff-1b'): Promise<BuyOutcome> {
+    const product = selected(typeof requested === 'string' ? requested : 'buff-1b');
     for (const expired of await expireUnpaidOrders(db, telegramId)) orderChanged(expired.id);
 
     if (await isPaused(db)) {
@@ -329,17 +329,28 @@ export function createFlows(deps: FlowDeps) {
       return { ok: false, reason: 'closed' };
     }
 
-    // One active unpaid order per user. If they already have one and press buy again, show that same payment card.
+    // One active unpaid order per user. Disabled/ready orders are cancelled so buff can proceed.
     const pending = await findPendingOrder(db, telegramId);
-    if (pending) {
+    if (pending && !selected(pending.productKey).enabled) {
+      const cancelled = await cancelPendingOrder(db, telegramId);
+      if (cancelled) orderChanged(cancelled.id);
+    } else if (pending) {
+      if (!product.enabled) {
+        await port.send(telegramId, catalogueCard(products));
+        return { ok: false, reason: 'unavailable', maxQuantity: 0 };
+      }
       return okOutcome(pending, await movePaymentCard(pending));
+    }
+    if (!product.enabled) {
+      await port.send(telegramId, catalogueCard(products));
+      return { ok: false, reason: 'unavailable', maxQuantity: 0 };
     }
 
     const available = await availableFor(undefined, product);
     if (available < 1) {
       await port.send(telegramId, {
         text: `${product.label} is out of stock right now. choose another bundle.`,
-        keyboard: [[{ text: 'choose bundle', data: cb.catalogue }]],
+        keyboard: [[{ text: 'choose buff', data: cb.catalogue }]],
       });
       return { ok: false, reason: 'unavailable', maxQuantity: 0 };
     }
@@ -358,8 +369,9 @@ export function createFlows(deps: FlowDeps) {
       await port.delete(telegramId, existingDraft.messageId).catch(() => {});
     }
 
-    const [maxQuantity, offerText] = await Promise.all([availableFor(undefined, product), getOfferText(db)]);
+    const maxQuantity = await availableFor(undefined, product);
     const price = priceFor(quantity, deps.pricing, product.priceNgn);
+    const inviteCode = existingDraft?.productKey.startsWith('buff-') ? existingDraft.inviteCode : null;
     const card = draftCard({
       quantity,
       product,
@@ -367,11 +379,11 @@ export function createFlows(deps: FlowDeps) {
       unitPriceNgn: product.priceNgn,
       totalNgn: price.totalNgn,
       maxQuantity,
-      offerText,
+      inviteCode,
       facts,
     });
     const messageId = await port.send(telegramId, card);
-    await saveOrderDraft(db, { telegramId, quantity, messageId, productKey: product.key });
+    await saveOrderDraft(db, { telegramId, quantity, messageId, productKey: product.key, inviteCode });
     return { ok: true, quantity, totalNgn: price.totalNgn, maxQuantity };
   }
 
@@ -384,10 +396,14 @@ export function createFlows(deps: FlowDeps) {
     if (!draft || draft.messageId !== messageId) {
       return { ok: false, reason: 'stale' };
     }
+    if (!product.enabled) {
+      await deleteOrderDraft(db, telegramId);
+      await port.edit(telegramId, messageId, catalogueCard(products));
+      return { ok: false, reason: 'unavailable', maxQuantity: 0 };
+    }
     const maxQuantity = await availableFor(undefined, product);
     if (maxQuantity < 1) return { ok: false, reason: 'unavailable', maxQuantity: 0 };
     const quantity = 1;
-    const offerText = await getOfferText(db);
     const price = priceFor(quantity, deps.pricing, product.priceNgn);
     const card = draftCard({
       quantity,
@@ -396,7 +412,7 @@ export function createFlows(deps: FlowDeps) {
       unitPriceNgn: product.priceNgn,
       totalNgn: price.totalNgn,
       maxQuantity,
-      offerText,
+      inviteCode: draft.inviteCode,
       facts,
     });
     await port.edit(telegramId, messageId, card);
@@ -409,9 +425,16 @@ export function createFlows(deps: FlowDeps) {
     const draft = await getOrderDraft(db, telegramId);
     if (!draft || !draft.productKey.startsWith('buff-')) return false;
     const code = parseInviteCode(text);
-    if (!code) { await port.send(telegramId, { text: 'send your 6-character Muse invite code, e.g. ABC123. find it in Muse app invite/referral.' }); return true; }
-    await saveOrderDraft(db, { telegramId, quantity: draft.quantity, messageId: draft.messageId ?? undefined, productKey: draft.productKey, inviteCode: code });
-    await port.send(telegramId, { text: `invite code saved: ${code} ✅ tap continue on the bundle card to pay.` });
+    if (!code) {
+      if (!/^[A-Za-z0-9]{4,8}$/.test(text.trim())) return false;
+      await port.send(telegramId, { text: 'send your 6-character Muse invite code, e.g. ABC123. find it in Muse app invite/referral.' });
+      return true;
+    }
+    const product = selected(draft.productKey);
+    const price = priceFor(1, deps.pricing, product.priceNgn);
+    const messageId = await port.send(telegramId, draftCard({ quantity: 1, product, products, unitPriceNgn: product.priceNgn, totalNgn: price.totalNgn, maxQuantity: 1, inviteCode: code, facts }));
+    await saveOrderDraft(db, { telegramId, quantity: 1, messageId, productKey: draft.productKey, inviteCode: code });
+    if (draft.messageId && draft.messageId !== messageId) await port.delete(telegramId, draft.messageId).catch(() => {});
     return true;
   }
 
@@ -441,6 +464,12 @@ export function createFlows(deps: FlowDeps) {
       return { ok: false, reason: 'stale' };
     }
 
+    const draftProduct = selected(draft.productKey);
+    if (!draftProduct.enabled) {
+      await deleteOrderDraft(db, telegramId);
+      await port.edit(telegramId, messageId, catalogueCard(products));
+      return { ok: false, reason: 'unavailable' };
+    }
     const isMember = await checkGateMember(telegramId);
     if (!isMember) {
       const channelUrl = deps.gateChannelUrl ?? `https://t.me/${deps.gateChannel?.replace(/^@/, '') ?? 'samkieldevtg'}`;
@@ -489,7 +518,12 @@ export function createFlows(deps: FlowDeps) {
     await port.answer(queryId);
     const draft = await getOrderDraft(db, telegramId);
     const quantity = 1; const product = selected(draft?.productKey);
-    const [maxQuantity, offerText] = await Promise.all([availableFor(undefined, product), getOfferText(db)]);
+    if (!product.enabled) {
+      await deleteOrderDraft(db, telegramId);
+      await port.edit(telegramId, messageId, catalogueCard(products));
+      return true;
+    }
+    const maxQuantity = await availableFor(undefined, product);
     const price = priceFor(quantity, deps.pricing, product.priceNgn);
     const card = draftCard({
       quantity,
@@ -498,17 +532,22 @@ export function createFlows(deps: FlowDeps) {
       unitPriceNgn: product.priceNgn,
       totalNgn: price.totalNgn,
       maxQuantity,
-      offerText,
+      inviteCode: draft?.inviteCode,
       facts,
     });
     await port.edit(telegramId, messageId, card);
-    await saveOrderDraft(db, { telegramId, quantity, messageId, productKey: product.key });
+    await saveOrderDraft(db, { telegramId, quantity, messageId, productKey: product.key, inviteCode: draft?.inviteCode ?? null });
     return true;
   }
 
   /** Legacy / order stepper helper. */
   async function replaceOrder(old: Order, requested: number, editMessageId: number | undefined): Promise<BuyOutcome> {
     const chat = old.telegramId;
+    if (!selected(old.productKey).enabled) {
+      await cancelOwnOrder(db, chat, old.id).catch(() => undefined);
+      await sendOrEdit(chat, catalogueCard(products), editMessageId);
+      return { ok: false, reason: 'unavailable', maxQuantity: 0 };
+    }
     const available = await availableFor(old);
     const quantity = Math.min(requested, available);
     if (quantity < 1) return refuse(chat, { ok: false, reason: 'unavailable', maxQuantity: 0 }, requested);

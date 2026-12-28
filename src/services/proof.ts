@@ -73,7 +73,7 @@ export async function removeProof(db: Db, id: number): Promise<ProofItem | undef
 
 export function createProof(deps: ProofDeps) {
   const { db, port } = deps;
-  const after: Keyboard = [[{ text: 'buy now', data: cb.buy(1) }, supportButton(deps.facts, undefined, 'whatsapp support')]];
+  const after: Keyboard = [[{ text: 'buy now', data: cb.buy('buff-1b') }, supportButton(deps.facts, undefined, 'whatsapp support')]];
 
   /** The fixed text, the album, then what to do next. */
   /** The album, then what to do next. With `intro` (a doubt question) the fixed honest text comes first. */

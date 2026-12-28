@@ -181,7 +181,7 @@ export function registerBot(bot: Bot, deps: BotDeps): void {
       case 'b': {
         await port.answer(queryId);
         if (messageId && ephemeral.get(telegramId) === messageId) await clearEphemeral(telegramId);
-        await flows.startBuy(telegramId, (a || 'muse-30b') as ProductKey);
+        await flows.startBuy(telegramId, (a || 'buff-1b') as ProductKey);
         return;
       }
       case 'q': {
@@ -258,7 +258,7 @@ export function registerBot(bot: Bot, deps: BotDeps): void {
       }
       case 'pr': {
         await port.answer(queryId);
-        const product = deps.catalogue?.find((p) => p.key === a) ?? deps.catalogue?.find((p) => p.key === 'muse-30b');
+        const product = deps.catalogue?.find((p) => p.key === a && p.enabled && p.kind === 'buff-invite') ?? deps.catalogue?.find((p) => p.key === 'buff-1b');
         const view = priceView(1, priceFor(1, deps.pricing, product?.priceNgn).totalNgn, deps.facts, product);
         await reply(telegramId, view.text, view.keyboard);
         return;

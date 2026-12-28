@@ -148,7 +148,8 @@ describe('reconciler', () => {
   it('expires unpaid orders and retires their cards', async () => {
     const { reconciler, flows } = setup();
     await flows.startBuy(42, 1);
-    await flows.continueDraft(42, tg.sent[0]?.id ?? 0);
+    await flows.handleInviteCode(42, 'ABC123');
+    await flows.continueDraft(42, tg.sent.at(-1)?.id ?? 0);
     const [order] = await testDb.db.select().from(orders).where(eq(orders.telegramId, 42));
     await testDb.db.update(orders).set({ expiresAt: new Date(0) }).where(eq(orders.id, order?.id ?? ''));
     await reconciler.runOrders();

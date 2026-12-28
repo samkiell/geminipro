@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { packMessages } from '../src/bot/telegram.js';
 import {
   activationConfirm,
+  catalogueCard,
+  draftCard,
   historyList,
   helpHub,
   helpView,
@@ -15,6 +17,7 @@ import {
   supportUrl,
   type StatusOrder,
 } from '../src/bot/views.js';
+import { DEFAULT_CATALOGUE } from '../src/catalogue.js';
 import { HELP_TOPICS, POLICY_TEXT } from '../src/content/help.js';
 import type { OrderStatus } from '../src/db/schema.js';
 import { DEFAULT_OFFER_TEXT } from '../src/services/settings.js';
@@ -53,15 +56,33 @@ const ALL_STATUSES: OrderStatus[] = [
 const DASHES = /[–—]/;
 const DATES = /\b\d{1,2} (jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)\w* \d{4}\b|\b20\d\d-\d\d-\d\d\b/i;
 
+describe('buff catalogue and product cards', () => {
+  it('catalogue is one line with buff buttons only', () => {
+    const card = catalogueCard(DEFAULT_CATALOGUE);
+    expect(card.text).toBe('choose your Muse buff:');
+    expect(card.keyboard?.flat().map((b) => b.text)).toEqual(['buff 1B · ₦500', 'buff 2B · ₦900', 'buff 3B · ₦1,200']);
+  });
+
+  it('product card is short, then invite summary has continue to pay', () => {
+    const product = DEFAULT_CATALOGUE[0]!;
+    const before = draftCard({ quantity: 1, product, products: DEFAULT_CATALOGUE, unitPriceNgn: 500, totalNgn: 500, maxQuantity: 1, offerText: 'offer ending soon', facts });
+    expect(before.text).toBe('buff 1B · ₦500\ntokens added to your own Muse account.\nsend your 6-character invite code, then tap continue.');
+    expect(before.keyboard?.flat().map((b) => b.text)).toEqual(['✅ buff 1B · ₦500', 'buff 2B · ₦900', 'buff 3B · ₦1,200', 'continue · ₦500', 'cancel']);
+    const after = draftCard({ quantity: 1, product, products: DEFAULT_CATALOGUE, unitPriceNgn: 500, totalNgn: 500, maxQuantity: 1, inviteCode: 'ABC123', facts });
+    expect(after.text).toContain('invite code ABC123 saved ✅');
+    expect(after.keyboard?.flat().map((b) => b.text)).toContain('continue to pay · ₦500');
+    expect(after.text).not.toMatch(/ready|fee|offer ending/i);
+  });
+});
+
 describe('summary card', () => {
-  it('shows the breakdown, the no refund line, the offer text and the buttons', () => {
+  it('shows the breakdown and buttons without fee or offer text', () => {
     const card = summaryCard({ order, maxQuantity: 5, offerText: DEFAULT_OFFER_TEXT, facts });
     expect(card.text).toBe(
       [
         'Muse tokens',
-        '\u20a63,500 each + fee',
+        '\u20a63,500 each',
         'use VPN US/Canada. do not change account info or password. no warranty, no refund.',
-        '\ud83d\udd25 offer ending very soon',
       ].join('\n'),
     );
     expect(card.keyboard).toEqual([
@@ -71,7 +92,7 @@ describe('summary card', () => {
         { text: '+', data: `q:${order.id}:3` },
       ],
       // Order has checkoutUrl so it shows the direct pay button.
-      [{ text: 'pay \u00b7 \u20a67,000 + fee', url: order.checkoutUrl }],
+      [{ text: 'pay \u00b7 \u20a67,000', url: order.checkoutUrl }],
       [{ text: 'cancel', data: `x:${order.id}` }],
     ]);
     for (const row of card.keyboard ?? []) for (const b of row) if ('data' in b) expect(b.data.length).toBeLessThanOrEqual(64);
@@ -93,7 +114,8 @@ describe('summary card', () => {
     });
     // §1: simplified copy deck, no fee breakdown line in draft card.
     expect(card.text).toContain('Muse tokens');
-    expect(card.text).toContain('\u20a63,500 each + fee');
+    expect(card.text).toContain('\u20a63,500 each');
+    expect(card.text).not.toContain('+ fee');
     // Direct pay button since order has checkoutUrl.
     expect(card.keyboard?.[1]?.[0]?.text).toBe('pay \u00b7 \u20a63,572');
   });
@@ -129,7 +151,7 @@ describe('status message', () => {
   it('the delivered state is the receipt, in WAT', () => {
     const text = renderStatus(statusOrder('delivered'), facts).text;
     expect(text).toContain('✅ delivered');
-    expect(text).toContain('receipt: 2 bundles · ₦7,000 paid + fee');
+    expect(text).toContain('receipt: 2 bundles · ₦7,000 paid');
     expect(text).toContain('paid 26 oct, 2:05pm wat');
   });
 
@@ -341,10 +363,10 @@ describe('help, start, support, reminder', () => {
     expect(helpView('offer', facts, 'last few links left').text).toContain('🔥 last few links left.');
   });
 
-  it('the policy says replacements are not guaranteed and unused links are not refunded', () => {
+  it('the policy is buff only with no warranty or refund', () => {
     expect(POLICY_TEXT).toContain('no warranty, no refund');
-    expect(POLICY_TEXT).toContain('VPN US/Canada');
-    expect(helpView('policy', facts, 'x').text).toMatch(/vpn/i);
+    expect(POLICY_TEXT).not.toContain('VPN');
+    expect(helpView('policy', facts, 'x').text).not.toMatch(/ready-made|vpn|\+ fee/i);
   });
 
   it('support links open whatsapp with the order number filled in', () => {

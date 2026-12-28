@@ -1,6 +1,7 @@
 import { createHmac } from 'node:crypto';
 import { eq } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { DEFAULT_CATALOGUE } from '../src/catalogue.js';
 import { createFlows, type FlowDeps } from '../src/bot/flows.js';
 import { orderDrafts, orderItems, orders } from '../src/db/schema.js';
 import { buildServer } from '../src/server.js';
@@ -65,6 +66,11 @@ function flows(overrides: Partial<FlowDeps> = {}) {
   });
 }
 
+async function saveInvite(f: ReturnType<typeof flows>, telegramId = BUYER) {
+  expect(await f.handleInviteCode(telegramId, 'ABC123')).toBe(true);
+  return tg.sent.at(-1)?.id ?? 0;
+}
+
 async function latestOrder() {
   const [order] = await testDb.db.select().from(orders).where(eq(orders.telegramId, BUYER)).orderBy(orders.createdAt);
   const all = await testDb.db.select().from(orders).where(eq(orders.telegramId, BUYER));
@@ -74,8 +80,8 @@ async function latestOrder() {
 describe('buying and draft cart', () => {
   it('/buy shows the draft card, creates an order_draft row, and creates no order row', async () => {
     const f = flows();
-    const outcome = await f.startBuy(BUYER, 'muse-2b');
-    expect(outcome).toMatchObject({ ok: true, quantity: 1, totalNgn: 1500, maxQuantity: 1 });
+    const outcome = await f.startBuy(BUYER, 'buff-2b');
+    expect(outcome).toMatchObject({ ok: true, quantity: 1, totalNgn: 900, maxQuantity: 1 });
 
     const order = await latestOrder();
     expect(order).toBeUndefined(); // No order row created!
@@ -83,12 +89,12 @@ describe('buying and draft cart', () => {
 
     const draft = await testDb.db.select().from(orderDrafts).where(eq(orderDrafts.telegramId, BUYER));
     expect(draft).toHaveLength(1);
-    expect(draft[0]?.quantity).toBe(1); expect(draft[0]?.productKey).toBe('muse-2b');
+    expect(draft[0]?.quantity).toBe(1); expect(draft[0]?.productKey).toBe('buff-2b');
     expect(draft[0]?.messageId).toBe(tg.sent[0]?.id);
 
     expect(tg.sent).toHaveLength(1); // One response rule: only the draft card
-    expect(tg.sent[0]?.text).toContain('Muse ready-made 2B account');
-    expect(tg.buttons(tg.sent[0]?.id).map((b) => b.text)).toEqual(['buff 1B · ₦500','buff 2B · ₦900','buff 3B · ₦1,200','ready 1B · ₦800','✅ ready 2B · ₦1,500','ready 30-31B · ₦5,000','continue · ₦1,500 + fee', 'cancel']);
+    expect(tg.sent[0]?.text).toBe('buff 2B · ₦900\ntokens added to your own Muse account.\nsend your 6-character invite code, then tap continue.');
+    expect(tg.buttons(tg.sent[0]?.id).map((b) => b.text)).toEqual(['buff 1B · ₦500','✅ buff 2B · ₦900','buff 3B · ₦1,200','continue · ₦900', 'cancel']);
   });
 
   it('tapping + five times edits the same message and consumes zero order numbers until continue', async () => {
@@ -97,30 +103,35 @@ describe('buying and draft cart', () => {
     const draftMsgId = tg.sent[0]?.id ?? 0;
 
     // Tap + five times (quantities 2, 3, 4, 5, 6)
-    for (const key of ['muse-1b','muse-2b','muse-30b'] as const) { const outcome = await f.changeDraftQuantity(BUYER, draftMsgId, key); expect(outcome.ok).toBe(true); }
+    for (const key of ['buff-1b','buff-2b','buff-3b'] as const) { const outcome = await f.changeDraftQuantity(BUYER, draftMsgId, key); expect(outcome.ok).toBe(true); }
 
     // Still no order rows!
     const ordersBefore = await testDb.db.select().from(orders).where(eq(orders.telegramId, BUYER));
     expect(ordersBefore).toHaveLength(0);
     expect(checkouts).toHaveLength(0);
     expect(tg.sent).toHaveLength(1); // edited in place
-    expect(tg.get(draftMsgId)?.text).toContain('Muse ready-made 30-31B account');
+    expect(tg.get(draftMsgId)?.text).toContain('buff 3B · ₦1,200');
 
-    // Now tap continue: exactly ONE order row and ONE checkout are created
-    const continueResult = await f.continueDraft(BUYER, draftMsgId);
+    // Invite code sends a NEW summary card; continue from that card.
+    const summaryMsgId = await saveInvite(f);
+    expect(summaryMsgId).not.toBe(draftMsgId);
+    expect(tg.deleted).toContain(draftMsgId);
+    expect(tg.get(summaryMsgId)?.text).toContain('invite code ABC123 saved ✅');
+    expect(tg.buttons(summaryMsgId).map((b) => b.text)).toContain('continue to pay · ₦1,200');
+    const continueResult = await f.continueDraft(BUYER, summaryMsgId);
     expect(continueResult.ok).toBe(true);
 
     const ordersAfter = await testDb.db.select().from(orders).where(eq(orders.telegramId, BUYER));
     expect(ordersAfter).toHaveLength(1);
     expect(ordersAfter[0]?.orderNo).toMatch(/^GP-\d{4,}$/);
     expect(ordersAfter[0]?.quantity).toBe(1);
-    expect(ordersAfter[0]?.amountNgn).toBe(5_000);
+    expect(ordersAfter[0]?.amountNgn).toBe(1_200);
     expect(checkouts).toHaveLength(1);
 
-    // Draft card was edited into payment card, draft row deleted
-    expect(tg.sent).toHaveLength(1);
-    expect(tg.get(draftMsgId)?.text).toContain(`order ${ordersAfter[0]?.orderNo} · Muse ready-made 30-31B account`);
-    expect(tg.buttons(draftMsgId).map((b) => b.text)).toEqual(['pay now', 'cancel']);
+    // Summary card was edited into payment card, draft row deleted
+    expect(tg.sent).toHaveLength(2);
+    expect(tg.get(summaryMsgId)?.text).toContain(`order ${ordersAfter[0]?.orderNo} · Muse buff 3B, your account`);
+    expect(tg.buttons(summaryMsgId).map((b) => b.text)).toEqual(['pay now', 'cancel']);
     const draftsAfter = await testDb.db.select().from(orderDrafts).where(eq(orderDrafts.telegramId, BUYER));
     expect(draftsAfter).toHaveLength(0);
   });
@@ -146,8 +157,8 @@ describe('buying and draft cart', () => {
 
   it('buying again when an active unpaid order exists shows that same payment card moved down', async () => {
     const f = flows();
-    await f.startBuy(BUYER, 2);
-    const draftMsgId = tg.sent[0]?.id ?? 0;
+    await f.startBuy(BUYER, 'buff-2b');
+    const draftMsgId = await saveInvite(f);
     await f.continueDraft(BUYER, draftMsgId);
     const firstOrder = await latestOrder();
 
@@ -169,14 +180,14 @@ describe('buying and draft cart', () => {
     const f = flows();
     await f.startBuy(BUYER, 1);
     const draftMsgId = tg.sent[0]?.id ?? 0;
-    const outcome = await f.changeDraftQuantity(BUYER, draftMsgId, 'muse-2b');
-    expect(outcome).toMatchObject({ ok: true, quantity: 1, totalNgn: 1500, maxQuantity: 1 });
+    const outcome = await f.changeDraftQuantity(BUYER, draftMsgId, 'buff-2b');
+    expect(outcome).toMatchObject({ ok: true, quantity: 1, totalNgn: 900, maxQuantity: 1 });
   });
 
   it('payment and expiry retire the payment card', async () => {
     const f = flows();
     await f.startBuy(BUYER, 1);
-    const msgId = tg.sent[0]?.id ?? 0;
+    const msgId = await saveInvite(f);
     await f.continueDraft(BUYER, msgId);
     const paidOrder = await latestOrder();
 
@@ -191,7 +202,7 @@ describe('buying and draft cart', () => {
 
     // Expiry test
     await f.startBuy(BUYER, 1);
-    const unpaidMsgId = tg.sent.at(-1)?.id ?? 0;
+    const unpaidMsgId = await saveInvite(f);
     await f.continueDraft(BUYER, unpaidMsgId);
     const unpaid = await latestOrder();
     await testDb.db.update(orders).set({ expiresAt: new Date(0) }).where(eq(orders.id, unpaid?.id ?? ''));
@@ -201,20 +212,18 @@ describe('buying and draft cart', () => {
     expect(tg.get(unpaidMsgId)?.keyboard).toBeUndefined();
   });
 
-  it('says how many it can sell when there is not enough', async () => {
-    stock = 1;
+  it('ready-made start is unavailable and shows buff catalogue only', async () => {
     const f = flows();
-    expect((await f.startBuy(BUYER, 'muse-30b')).ok).toBe(true);
-    stock = 0;
-    const g = flows();
-    expect(await g.startBuy(7, 1)).toEqual({ ok: false, reason: 'unavailable', maxQuantity: 0 });
-    expect(tg.textsTo(7)[0]).toContain("out of stock");
+    expect(await f.startBuy(BUYER, 'muse-30b')).toEqual({ ok: false, reason: 'unavailable', maxQuantity: 0 });
+    expect(tg.sent[0]?.text).toBe('choose your Muse buff:');
+    expect(tg.buttons(tg.sent[0]?.id).map((b) => b.text)).toEqual(['buff 1B · ₦500', 'buff 2B · ₦900', 'buff 3B · ₦1,200']);
   });
 
-  it('the card shows the current offer text', async () => {
+  it('the card does not show offer text', async () => {
     await setOfferText(testDb.db, 'last 20 links left');
     await flows().startBuy(BUYER, 1);
-    expect(tg.sent[0]?.text).toContain('🔥 last 20 links left');
+    expect(tg.sent[0]?.text).not.toContain('last 20 links left');
+    expect(tg.sent[0]?.text).not.toContain('+ fee');
   });
 });
 
@@ -224,8 +233,8 @@ describe('channel gate', () => {
   it('member passes through continue without interruption', async () => {
     tg.setChatMember(GATE, BUYER, 'member');
     const f = flows({ gateChannel: GATE, gateChannelUrl: 'https://t.me/samkieldevtg' });
-    await f.startBuy(BUYER, 2);
-    const msgId = tg.sent[0]?.id ?? 0;
+    await f.startBuy(BUYER, 'buff-2b');
+    const msgId = await saveInvite(f);
 
     const result = await f.continueDraft(BUYER, msgId);
     expect(result.ok).toBe(true);
@@ -236,8 +245,8 @@ describe('channel gate', () => {
   it('non-member is stopped at continue, alerted if clicking joined without joining, and passes when joined', async () => {
     tg.setChatMember(GATE, BUYER, 'left');
     const f = flows({ gateChannel: GATE, gateChannelUrl: 'https://t.me/samkieldevtg' });
-    await f.startBuy(BUYER, 3);
-    const msgId = tg.sent[0]?.id ?? 0;
+    await f.startBuy(BUYER, 'buff-3b');
+    const msgId = await saveInvite(f);
 
     // Continue stops non-member with gate card
     const result = await f.continueDraft(BUYER, msgId);
@@ -255,14 +264,15 @@ describe('channel gate', () => {
     const recheck2 = await f.recheckGate(BUYER, msgId, 'query_2');
     expect(recheck2).toBe(true);
     // Draft card restored with preserved quantity (3)
-    expect(tg.get(msgId)?.text).toContain('Muse ready-made 30-31B account');
+    expect(tg.get(msgId)?.text).toContain('buff 3B · ₦1,200');
+    expect(tg.get(msgId)?.text).toContain('invite code ABC123 saved ✅');
   });
 
   it('leaving channel after joining is caught at next purchase', async () => {
     tg.setChatMember(GATE, BUYER, 'member');
     const f = flows({ gateChannel: GATE, gateChannelUrl: 'https://t.me/samkieldevtg' });
     await f.startBuy(BUYER, 1);
-    const msg1 = tg.sent[0]?.id ?? 0;
+    const msg1 = await saveInvite(f);
     expect((await f.continueDraft(BUYER, msg1)).ok).toBe(true);
 
     // Cancel that order to buy again
@@ -272,7 +282,7 @@ describe('channel gate', () => {
     // User leaves channel
     tg.setChatMember(GATE, BUYER, 'left');
     await f.startBuy(BUYER, 1);
-    const msg2 = tg.sent.at(-1)?.id ?? 0;
+    const msg2 = await saveInvite(f);
     const res2 = await f.continueDraft(BUYER, msg2);
     expect(res2).toEqual({ ok: false, reason: 'gate_required' });
     expect(tg.get(msg2)?.text).toBe('join our channel to continue 👇');
@@ -285,7 +295,7 @@ describe('channel gate', () => {
     };
     const f = flows({ gateChannel: GATE, gateChannelUrl: 'https://t.me/samkieldevtg' });
     await f.startBuy(BUYER, 1);
-    const msgId = tg.sent[0]?.id ?? 0;
+    const msgId = await saveInvite(f);
 
     const result = await f.continueDraft(BUYER, msgId);
     expect(result.ok).toBe(true); // Fails open!
@@ -294,7 +304,7 @@ describe('channel gate', () => {
 
     // Immediate second call should not alert again due to 30m cooldown
     await f.startBuy(999, 1);
-    const msg2 = tg.sent.at(-1)?.id ?? 0;
+    const msg2 = await saveInvite(f, 999);
     await f.continueDraft(999, msg2);
     expect(alerts).toHaveLength(1); // Still 1 alert!
   });
@@ -303,7 +313,7 @@ describe('channel gate', () => {
     tg.setChatMember(GATE, BUYER, 'left');
     const f = flows({ gateChannel: GATE, adminUserIds: [BUYER] });
     await f.startBuy(BUYER, 1);
-    const msgId = tg.sent[0]?.id ?? 0;
+    const msgId = await saveInvite(f);
 
     const result = await f.continueDraft(BUYER, msgId);
     expect(result.ok).toBe(true);
@@ -378,7 +388,7 @@ describe('acceptance: buy 3, pay, receive tap-to-copy links, find them in histor
 
   it('runs the whole flow', async () => {
     mock = await startMockReseller({ apiKey: 'k' });
-    const f = flows();
+    const f = flows({ catalogue: DEFAULT_CATALOGUE.map((product) => ({ ...product, enabled: true })) });
     const fulfilment = createFulfilment({
       db: testDb.db,
       reseller: new ResellerClient({ baseUrl: mock.url, apiKey: 'k', productId: 1, maxQtyPerOrder: 10, timeoutMs: 2_000, backoffMs: 1 }),
