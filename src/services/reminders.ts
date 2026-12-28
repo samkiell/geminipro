@@ -33,6 +33,7 @@ export async function sendActivationReminders(deps: {
         eq(orders.status, 'delivered'),
         isNull(orders.reminderSentAt),
         isNull(orders.activatedConfirmedAt),
+        sql`${orders.productKey} not like 'buff-%'`,
         sql`${orders.deliveredAt} < now() - make_interval(mins => ${deps.delayMinutes})`,
       ),
     )

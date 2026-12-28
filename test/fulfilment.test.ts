@@ -306,6 +306,8 @@ describe('fulfil', () => {
     expect(tg.sent[0]?.text).toBe('⏳ funding your account.');
     expect(tg.edits.map((e) => e.text)).toContain('⏳ funding your account..');
     expect(tg.edits.map((e) => e.text)).toContain('✅ done, check your Muse account.');
-    expect(tg.sent.at(-1)?.text).toContain('check your Muse');
+    expect(tg.sent.at(-1)?.text).toBe('🎉 buff 1B delivered\ntokens added to your own Muse account.\ncheck your Muse balance.');
+    expect(tg.sent.at(-1)?.text).not.toMatch(/tap to copy|save this delivery|activated/i);
+    expect(tg.buttons(tg.sent.at(-1)?.id).map((b) => b.text)).toEqual(['✅ token reflected', 'need help', 'invite & earn 🎁']);
   });
 });

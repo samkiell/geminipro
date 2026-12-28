@@ -282,7 +282,7 @@ export function registerBot(bot: Bot, deps: BotDeps): void {
         const step = a === 'y' ? 'yes' : a === 'n' ? 'no' : 'ask';
         const itemId = step === 'ask' ? a : b;
         if (!messageId || !(await flows.activationTap(telegramId, messageId, itemId, step))) return stale();
-        await port.answer(queryId, step === 'yes' ? 'marked activated ✅' : step === 'ask' ? 'this closes the link in this chat' : undefined);
+        await port.answer(queryId, step === 'yes' ? 'token reflected ✅' : step === 'ask' ? 'this closes the link in this chat' : undefined);
         return;
       }
       default:

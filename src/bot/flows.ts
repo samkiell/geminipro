@@ -678,7 +678,7 @@ export function createFlows(deps: FlowDeps) {
     if (!order) return 'not_found';
     const links = await deliveredLinks(db, order.id);
     if (links.length === 0) return 'none';
-    const open = links.filter((l) => !l.activatedAt);
+    const open = order.productKey.startsWith('buff-') ? links : links.filter((l) => !l.activatedAt);
     if (open.length === 0) {
       await port.send(telegramId, {
         text: `delivery for order ${order.orderNo} is saved and closed. enjoy your Muse tokens ✅`,
@@ -729,6 +729,11 @@ export function createFlows(deps: FlowDeps) {
     const found = await findOwnLink(db, telegramId, itemId);
     if (!found) return false;
     const { item, order } = found;
+    if (order.productKey.startsWith('buff-')) {
+      const closed = step === 'yes' ? await closeLinks(db, order.id, [item.id]) : [];
+      await refreshLinkMessages(order, [messageId, ...closed.flatMap((c) => c.messageIds)]);
+      return true;
+    }
     if (step === 'ask' && !item.activatedAt) {
       const shown = (await linksInMessage(db, order.id, messageId)).length;
       await port.setButtons(telegramId, messageId, activationConfirm(item.id, linkLabel(item.idx + 1, order.quantity, shown)));

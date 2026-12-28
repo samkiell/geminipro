@@ -241,7 +241,7 @@ export function registerAdmin(bot: Bot, deps: AdminDeps): void {
       .where(and(eq(orderItems.orderId, order.id), isNotNull(orderItems.activationLink)))
       .orderBy(asc(orderItems.idx));
     if (items.length === 0) return `${order.orderNo} has no links yet.`;
-    const open = items.filter((i) => !i.activatedAt);
+    const open = order.productKey.startsWith('buff-') ? items : items.filter((i) => !i.activatedAt);
     if (open.length === 0) return `every link of ${order.orderNo} is activated and closed. nothing to resend.`;
     const parts = linksMessages({
       orderNo: order.orderNo,
@@ -340,7 +340,7 @@ export function registerAdmin(bot: Bot, deps: AdminDeps): void {
       links: items.map((i) => ({ number: i.idx + 1, link: i.activationLink as string, activatedAt: i.activatedAt })),
       mode: 'again',
       remaining: 0,
-      facts: deps.facts,
+      facts: deps.facts, productLabel: order.productLabel, productKey: order.productKey,
     });
     for (const part of parts) await reply(ctx, { text: part.text, html: true });
   }

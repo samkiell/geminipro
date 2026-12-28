@@ -251,7 +251,7 @@ export type StatusOrder = Pick<
   Order,
   'orderNo' | 'status' | 'quantity' | 'amountNgn' | 'paidAt' | 'deliveredAt' | 'createdAt'
 > &
-  Partial<Pick<Order, 'source'>>;
+  Partial<Pick<Order, 'source' | 'productKey'>>;
 
 const isFree = (order: Partial<Pick<Order, 'source'>>) => order.source === 'referral_reward';
 const amountLine = (order: StatusOrder, _facts: UiFacts, paid = '') =>
@@ -345,6 +345,18 @@ export function linksMessages(input: {
   productKey?: string;
 }): LinksMessage[] {
   const { orderNo, quantity, links, mode, remaining, facts, isReward, productLabel, productKey } = input;
+  if (productKey?.startsWith('buff-')) {
+    const amount = productKey.match(/^buff-(\d+)b$/)?.[1] ?? '1';
+    const pending = links.find((l) => !l.activatedAt && l.itemId);
+    return [{
+      text: `🎉 buff ${amount}B delivered\ntokens added to your own Muse account.\ncheck your Muse balance.`,
+      keyboard: [
+        ...(pending ? [[{ text: '✅ token reflected', data: cb.activateYes(pending.itemId as string) }]] : []),
+        [{ text: 'need help', url: supportUrl(facts.supportIntl, orderNo) }, { text: 'invite & earn 🎁', data: cb.invite }],
+      ],
+      itemIds: links.flatMap((l) => (l.itemId ? [l.itemId] : [])),
+    }];
+  }
   const open = links.filter((l) => !l.activatedAt);
   const tappable = open.filter((l) => l.itemId);
   const label = (l: LinkItem) => linkLabel(l.number, quantity, links.length);
@@ -375,7 +387,7 @@ export function linksMessages(input: {
     open.length > 0
       ? [
           "save this delivery now. do not share it.",
-          productKey?.startsWith('buff-') ? 'check your Muse account balance. tokens land on your own account.' : productKey?.startsWith('muse') ? '⚠️ use VPN US/Canada. do not change account info or password. no warranty, no refund.' : '⚠️ activate right away.',
+          productKey?.startsWith('muse') ? '⚠️ use VPN US/Canada. do not change account info or password. no warranty, no refund.' : '⚠️ activate right away.',
           ...(tappable.length === 1 ? ["once saved, tap ✅ below and i'll close it here."] : []),
 
           ...still,
@@ -439,12 +451,12 @@ export function delayedMessage(order: Pick<Order, 'orderNo' | 'quantity'>, facts
 // ---------------------------------------------------------------- history and order card
 
 export type HistoryOrder = Pick<Order, 'id' | 'orderNo' | 'quantity' | 'status' | 'createdAt' | 'paidAt'> &
-  Partial<Pick<Order, 'activatedConfirmedAt' | 'source'>>;
+  Partial<Pick<Order, 'activatedConfirmedAt' | 'source' | 'productKey'>>;
 
-export function statusLabel(order: Pick<Order, 'status' | 'paidAt'> & Partial<Pick<Order, 'activatedConfirmedAt'>>): string {
+export function statusLabel(order: Pick<Order, 'status' | 'paidAt'> & Partial<Pick<Order, 'activatedConfirmedAt' | 'productKey'>>): string {
   switch (order.status) {
     case 'delivered':
-      return order.activatedConfirmedAt ? 'activated ✅' : 'delivered ✅';
+      return order.activatedConfirmedAt && !order.productKey?.startsWith('buff-') ? 'activated ✅' : 'delivered ✅';
     case 'created':
     case 'awaiting_payment':
       return 'waiting for payment ⏳';
@@ -511,7 +523,7 @@ export function orderCard({
       '',
       `${order.quantity} ${plural(order.quantity, 'bundle', 'bundles')} · ${amountLine(order, facts)}`,
       `ordered ${watDateTime(order.createdAt)}`,
-      ...(activatedLinks > 0 ? [`activated: ${activatedLinks} ${plural(activatedLinks, 'bundle', 'bundles')} ✅ (closed)`] : []),
+      ...(activatedLinks > 0 && !order.productKey?.startsWith('buff-') ? [`activated: ${activatedLinks} ${plural(activatedLinks, 'bundle', 'bundles')} ✅ (closed)`] : []),
     ].join('\n'),
     keyboard,
   };
