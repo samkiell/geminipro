@@ -26,21 +26,25 @@ export const HELP_TOPICS: { page: HelpPage; label: string }[] = [
 
 export const POLICY_TEXT = 'buff: tokens added to your own Muse account with your 6-character invite code, new accounts max 3B. no warranty, no refund. report a delivery problem on whatsapp right away.';
 
+/** Canonical Muse account creation route. Every setup answer must keep the Mexico context. */
+export const MUSE_ACCOUNT_SETUP_TEXT =
+  'download TunnelBear, connect to Mexico, keep VPN on while creating your account, go to muse.ai, tap join / log in, create your Muse account, copy your 6-character invite/referral code, then come back here and send the code.';
+
 export const INVITE_CODE_HELP_TEXT = [
   'where do i get the code?',
   'open your Muse account or app, go to the invite/referral section, and copy your 6-character invite code.',
   '',
   'no Muse account yet?',
   '1. download TunnelBear and connect to Mexico',
-  '2. keep it on, go to muse.ai, tap join / log in and create your Muse account',
-  '3. copy your 6-character Muse invite code from the invite/referral section',
+  '2. keep VPN on while creating your account, go to muse.ai, tap join / log in and create your Muse account',
+  '3. copy your 6-character invite/referral code from the invite/referral section',
   '4. come back here and send the code. your selected buff is still saved.',
 ].join('\n');
 
 export function helpPage(page: HelpPage, c: HelpContext): string {
   switch (page) {
     case 'setup':
-      return ['no Muse account yet?','1. download TunnelBear and connect to Mexico','2. keep it on, go to muse.ai, tap join / log in and create your Muse account','3. copy your 6-character Muse invite code','4. come back here, choose a buff and send the code','5. pay, then check your Muse balance when done'].join('\n');
+      return ['no Muse account yet?','1. download TunnelBear and connect to Mexico','2. keep VPN on while creating your account, go to muse.ai, tap join / log in and create your Muse account','3. copy your 6-character invite/referral code','4. come back here, choose a buff and send the code','5. pay, then check your Muse balance when done'].join('\n');
     case 'how':
       return ['how it works','buff: tokens to your own Muse account','1. choose buff 1B, 2B or 3B','2. send your 6-character Muse invite code','3. pay on the secure Bachs checkout','4. tokens land on your account, check your balance','buff 1B ₦500 · buff 2B ₦900 · buff 3B ₦1,200'].join('\n');
     case 'get':

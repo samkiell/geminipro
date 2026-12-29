@@ -7,6 +7,7 @@ import {
 } from '../catalogue.js';
 import { cb, naira, supportButton, type UiFacts } from '../bot/views.js';
 import type { Keyboard } from '../bot/telegram.js';
+import { MUSE_ACCOUNT_SETUP_TEXT } from '../content/help.js';
 import type { ChatTurn } from './decide.js';
 
 // Direct conversational answers for known shop questions. This runs before the model so a
@@ -44,6 +45,30 @@ export interface ConversationAnswer {
 
 const norm = (text: string) =>
   text.toLowerCase().replace(/[‘’]/g, "'").replace(/\s+/g, ' ').trim();
+
+/**
+ * Muse account creation/setup intent, including bare phrases like "how to create an account".
+ * These must be answered deterministically so the Mexico route is never left to the model.
+ */
+export function isMuseAccountSetupQuestion(userText: string): boolean {
+  const t = norm(userText);
+  if (/\b(ready[- ]?made|account login|username and password|otp login)\b/.test(t)) return false;
+  // A build request ("create an account system for my app") is a lead, not Muse setup.
+  if (!/\bmuse\b/.test(t) && /\b(build|make|create|develop|design)\b.{0,45}\b(app|website|site|webapp|bot|store|platform|software)\b/.test(t)) return false;
+  if (/\baccount balance\b/.test(t)) return false;
+  return (
+    /\b(tunnelbear|mexico|muse\.ai)\b/.test(t) ||
+    /\b(no|don'?t have|do not have|haven'?t got|never get|need|want)\b.{0,35}\b(muse )?account\b/.test(t) ||
+    /\bhow (do i|to|can i|can someone|can we)? ?(create|open|set ?up|get|join|sign ?up for|register for)\b.{0,35}\b(muse )?account\b/.test(t) ||
+    /\b(create|open|set ?up|get|join|sign ?up for|register for)\b.{0,25}\b(muse )?account\b/.test(t) ||
+    /\baccount (creation|setup|set ?up|sign ?up|registration)\b/.test(t) ||
+    /\b(sign ?up|register|join)\b.{0,20}\b(for |on )?muse\b/.test(t) ||
+    /\bhow (do i|to|can i) (sign ?up|register|join|get|start using)( muse)?\b/.test(t) ||
+    /^(sign ?up|register|join muse)[?.! ]*$/.test(t) ||
+    /\b(not available|unavailable|not supported)\b.{0,30}\b(country|nigeria|region)\b|\b(country|nigeria|region)\b.{0,30}\b(not available|unavailable|not supported)\b/.test(t) ||
+    /\b(do i need|need|use|which|what) (a )?vpn\b/.test(t)
+  );
+}
 
 function draftLine(draft?: ConversationDraft | null): string {
   if (!draft) return '';
@@ -116,13 +141,13 @@ export function conversationAnswer(userText: string, c: ConversationContext): Co
     text:
       `open your Muse app or account, go to the invite/referral section, and copy your 6-character invite code from there. send that code here, not your referral link or order number.` +
       draftLine(c.draft) +
-      `\nno Muse account yet? download TunnelBear, connect to Mexico, keep it on, go to muse.ai, tap join / log in, create the account, then copy the code from invite/referral.`,
+      `\nno Muse account yet? ${MUSE_ACCOUNT_SETUP_TEXT}`,
     keyboard: [[choose, setupBtn]],
   });
   const setup = () => ({
     topic: 'setup',
     text:
-      `no wahala. download TunnelBear and connect to Mexico. keep it on, go to muse.ai, tap join / log in and create your Muse account. then open invite/referral, copy your 6-character invite code, come back here, choose a buff and send the code. after payment the tokens land on that same account.` +
+      `no wahala. ${MUSE_ACCOUNT_SETUP_TEXT} after payment the tokens land on that same account.` +
       draftLine(c.draft),
     keyboard: [[choose, setupBtn]],
   });
@@ -187,13 +212,8 @@ export function conversationAnswer(userText: string, c: ConversationContext): Co
     /^(where is|where'?s|show me) (my |the )?(invite )?code[?.! ]*$/.test(t)
   ) return codeLocation();
 
-  // Setup / no account / VPN / country.
-  if (
-    /\b(tunnelbear|mexico|muse\.ai)\b/.test(t) ||
-    /\b(no|don'?t have|do not have|haven'?t got|never get|need to (create|open|set ?up)|how (do|to|can) i (create|open|set ?up|get|join|sign ?up|register))\b.{0,35}\b(muse )?account\b/.test(t) ||
-    /\b(not available|unavailable|not supported)\b.{0,30}\b(country|nigeria|region)\b|\b(country|nigeria|region)\b.{0,30}\b(not available|unavailable|not supported)\b/.test(t) ||
-    /\b(do i need|need|use|which|what) (a )?vpn\b/.test(t)
-  ) return setup();
+  // Setup / no account / VPN / country. Deterministic, with the full Mexico route.
+  if (isMuseAccountSetupQuestion(t)) return setup();
 
   // Order status / delivery / token reflected. A named GP number is left to show_order.
   if (!/\bgp-?\s?\d{3,7}\b/.test(t) && /\b(order status|status of my order|where is my order|where'?s my order|my order|delivery status|where is my delivery|when will (it|my|the|tokens?).{0,25}(arrive|land|reflect|deliver)|how long.{0,30}(delivery|deliver|reflect|fund|take)|token(s)? (not |never )?(reflected|landed|received)|not reflected|haven'?t received|didn'?t receive|never received|i no see (the )?token|balance (not|never) (changed|updated))\b/.test(t)) {
@@ -259,7 +279,7 @@ export function conversationAnswer(userText: string, c: ConversationContext): Co
     };
   }
   if (/\b(ready[- ]?made|new account for me|account login|username and password|otp login)\b/.test(t)) {
-    return { topic: 'ready-made', text: `ready-made accounts are not offered right now. buff is the product here: tokens go to your own Muse account using your 6-character invite code. no account yet? use the TunnelBear Mexico setup below.`, keyboard: [[choose, setupBtn]] };
+    return { topic: 'ready-made', text: `ready-made accounts are not offered right now. buff is the product here: tokens go to your own Muse account using your 6-character invite code. no account yet? ${MUSE_ACCOUNT_SETUP_TEXT}`, keyboard: [[choose, setupBtn]] };
   }
 
   // Support/human/problem, after specific topics above have had a chance to answer.

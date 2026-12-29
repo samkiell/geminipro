@@ -1,5 +1,6 @@
 // The command menus Telegram shows (registered by `pnpm webhook:set`). Buyers see exactly five;
 // admins also see the admin list, in their own chats only.
+import { MUSE_ACCOUNT_SETUP_TEXT } from '../content/help.js';
 
 export const BUYER_COMMANDS = [
   { command: 'start', description: 'welcome and main menu' },
@@ -30,14 +31,14 @@ export const ADMIN_COMMANDS = [
 export const BOT_DESCRIPTION = [
   'welcome to samkiel subs 🛍️',
   '',
-  'get Muse buff tokens straight to your own Muse account, at a lower rate.',
+  'Muse buff tokens straight to your own account.',
   '',
   'how it works:',
   '1. tap start and choose your buff (1B, 2B or 3B)',
   '2. send your 6-character Muse invite code',
   '3. pay, watch it fund, then check your Muse balance. token reflected ✅',
   '',
-  'no Muse account yet? tap start, the bot shows you how to set one up (TunnelBear, Mexico, muse.ai join).',
+  `no Muse account yet? ${MUSE_ACCOUNT_SETUP_TEXT}`,
 ].join('\n');
 
 /** Short profile line (max 120 chars). */

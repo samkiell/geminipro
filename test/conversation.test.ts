@@ -46,6 +46,32 @@ describe('conversational direct answers', () => {
     expect(answer('i have account already', { history })?.text).toContain('do not need TunnelBear');
   });
 
+  it.each([
+    'how to create an account',
+    'how do i create an account',
+    'how can i create a Muse account',
+    'create an account',
+    'how to sign up',
+    'sign up for Muse',
+    'register for Muse',
+    'account setup',
+    'i need an account',
+    'how do i join Muse',
+  ])('account creation always keeps Mexico context: %s', (text) => {
+    const result = answer(text);
+    expect(result?.topic).toBe('setup');
+    expect(result?.text).toContain('download TunnelBear');
+    expect(result?.text).toContain('connect to Mexico');
+    expect(result?.text).toContain('keep VPN on while creating your account');
+    expect(result?.text).toContain('go to muse.ai');
+    expect(result?.text).toContain('tap join / log in');
+    expect(result?.text).toContain('create your Muse account');
+    expect(result?.text).toContain('copy your 6-character invite/referral code');
+    expect(result?.text).toContain('come back here and send the code');
+    expect(result?.text.toLowerCase()).not.toContain('download the muse app');
+    expect(result?.text.toLowerCase()).not.toContain('sign up with email');
+  });
+
   it('covers setup, prices, payment, delivery, refunds, referral and support', () => {
     expect(answer('i have no Muse account')?.text).toContain('muse.ai');
     expect(answer('how much is buff 2b')?.text).toContain('buff 2B ₦900');
@@ -70,5 +96,9 @@ describe('conversational direct answers', () => {
     const result = scriptedTurn('where will i see the six digit code', { lang: 'en', facts, pick: (o) => o[0] ?? '' });
     expect(result.kind).toBe('reply');
     expect(result.kind === 'reply' && result.text).toContain('invite/referral section');
+    const setup = scriptedTurn('how to create an account', { lang: 'en', facts, pick: (o) => o[0] ?? '' });
+    expect(setup.kind).toBe('reply');
+    expect(setup.kind === 'reply' && setup.text).toContain('connect to Mexico');
+    expect(setup.kind === 'reply' && setup.text).toContain('keep VPN on while creating your account');
   });
 });

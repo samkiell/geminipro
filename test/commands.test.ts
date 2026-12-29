@@ -4,10 +4,11 @@ import { BOT_DESCRIPTION, BOT_SHORT_DESCRIPTION, BUYER_COMMANDS, syncBotProfile 
 describe('bot profile', () => {
   it('description explains buff flow and setup guide, short fits Telegram limit', () => {
     expect(BOT_DESCRIPTION).toContain('samkiel subs');
-    expect(BOT_DESCRIPTION).toContain('own Muse account');
+    expect(BOT_DESCRIPTION.length).toBeLessThanOrEqual(512);
+    expect(BOT_DESCRIPTION).toContain('own account');
     expect(BOT_DESCRIPTION).toContain('6-character Muse invite code');
     expect(BOT_DESCRIPTION).toContain('token reflected');
-    expect(BOT_DESCRIPTION).toContain('TunnelBear');
+    expect(BOT_DESCRIPTION).toContain('download TunnelBear, connect to Mexico, keep VPN on while creating your account, go to muse.ai, tap join / log in, create your Muse account, copy your 6-character invite/referral code, then come back here and send the code');
     expect(BOT_SHORT_DESCRIPTION.length).toBeLessThanOrEqual(120);
     expect(BUYER_COMMANDS.map((c) => c.command)).toEqual(['start', 'buy', 'history', 'invite', 'help']);
   });

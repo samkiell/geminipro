@@ -367,8 +367,8 @@ describe('help, start, support, reminder', () => {
   it('the setup guide covers TunnelBear Mexico and returning for buff', () => {
     const setup = helpView('setup', facts, DEFAULT_OFFER_TEXT);
     expect(setup.text).toContain('download TunnelBear and connect to Mexico');
-    expect(setup.text).toContain('keep it on, go to muse.ai, tap join / log in and create your Muse account');
-    expect(setup.text).toContain('6-character Muse invite code');
+    expect(setup.text).toContain('keep VPN on while creating your account, go to muse.ai, tap join / log in and create your Muse account');
+    expect(setup.text).toContain('6-character invite/referral code');
     expect(setup.text).toContain('come back here, choose a buff');
     expect(setup.keyboard?.flat().map((b) => b.text)).toContain('choose bundle');
   });

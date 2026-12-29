@@ -137,6 +137,7 @@ describe('prompt', () => {
     expect(SYSTEM_PROMPT.length).toBeLessThan(2_400); // about 600 tokens
     expect(SYSTEM_PROMPT).toContain(OWNER_BLURB);
     expect(SYSTEM_PROMPT).toContain('never claim to be samkiel, Meta or Muse, or that the shop is official or affiliated with them');
+    expect(SYSTEM_PROMPT).toContain('account creation/setup always: download TunnelBear, connect Mexico, keep VPN on while creating, muse.ai join/log in, create, copy 6-char invite/referral code, return send code; never app/email signup alone');
     expect(SYSTEM_PROMPT).toContain('no warranty, no refund');
     expect(SYSTEM_PROMPT).toContain('in english unless they write pidgin, then light pidgin');
     expect(SYSTEM_PROMPT).not.toMatch(/29 oct|card 2%|1\.5%/i);

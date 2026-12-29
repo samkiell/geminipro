@@ -3,7 +3,7 @@ import type { Keyboard } from '../bot/telegram.js';
 import type { HelpPage } from '../content/help.js';
 import { OWNER_LINKS } from '../knowledge/owner.js';
 import type { Lang } from './buyer.js';
-import { conversationAnswer } from './conversation.js';
+import { conversationAnswer, isMuseAccountSetupQuestion } from './conversation.js';
 
 // Scripted replies for when the model is rate limited, busy or down (docs/ARCHITECTURE.md 5.1
 // step 6). Not one canned line: it recognises what the buyer wants and acts on it the same way
@@ -139,7 +139,7 @@ export function scriptedTurn(userText: string, c: ScriptedContext): ScriptedActi
     return { kind: 'proof' };
   }
 
-  if (/(no|don'?t have|do not have|haven'?t got|never get|need to (create|open|set ?up)|how (do|to|can) i (create|open|set ?up|get)).{0,30}\b(muse )?account\b|\btunnelbear\b|\bmexico\b/.test(t)) return { kind: 'help', page: 'setup' };
+  if (isMuseAccountSetupQuestion(t)) return { kind: 'help', page: 'setup' };
   if (/\b(activate|activation|redeem|how (do|to|can) i use|how e dey work|how to use)\b/.test(t)) return { kind: 'help', page: 'activate' };
   if (/(already (have|get|dey use|on)|existing (plan|subscription)|current (plan|subscription)|google one|ai premium)/.test(t)) {
     return { kind: 'help', page: 'plan' };
