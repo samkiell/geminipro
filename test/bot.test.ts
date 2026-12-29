@@ -164,7 +164,7 @@ function tap(data: string, messageId: number, user = BUYER): Update {
 describe('commands', () => {
   it('/start greets with buttons and saves the user', async () => {
     await makeBot().handleUpdate(message('/start'));
-    expect(tg.sent[0]?.text).toContain('hey 👋 welcome to samkiel subs. Muse tokens, delivered right here after payment.');
+    expect(tg.sent[0]?.text).toContain('hey 👋 welcome to samkiel subs. Muse buff tokens go straight to your own Muse account.');
     expect(tg.buttons(tg.sent[0]?.id).map((b) => b.text)).toEqual(['choose Muse bundle', 'prices', 'how it works', 'no Muse account yet?']);
     const [user] = await testDb.db.select().from(users).where(eq(users.telegramId, BUYER));
     expect(user).toMatchObject({ username: 'samkieldev', firstName: 'Sam', blocked: false });
@@ -287,7 +287,7 @@ describe('chat: one model call at most, often none', () => {
     expect(buy.find((m) => m.text.startsWith('buff'))?.text).toContain('buff 1B · ₦500');
     // history
     const history = (await say({ intent: 'history', reply: '' })).at(-1)?.keyboard?.flat() ?? [];
-    expect(history.some((b) => /^GP-\d+ · 1 bundle · .* · delivered ✅$/.test(b.text))).toBe(true);
+    expect(history.some((b) => /^GP-\d+ · Gemini Pro · .* · delivered ✅$/.test(b.text))).toBe(true);
     // show_order: theirs is never shown, mine is
     const other = await say({ intent: 'show_order', order_no: (await getOrder(testDb.db, theirs)).orderNo, reply: '' });
     expect(other.at(-1)?.text).toMatch(/^i couldn't find order GP-\d+ on your account/);

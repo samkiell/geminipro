@@ -22,7 +22,8 @@ export function watDateKey(now: Date): string {
 
 export interface Totals {
   orders: number;
-  links: number;
+  /** Units sold across product kinds (buffs, links, future products). */
+  units: number;
   revenueNgn: number;
 }
 
@@ -67,8 +68,10 @@ export interface SalesStats {
   inProgress: number;
   /** Unpaid orders still inside their payment window. */
   pending: number;
-  /** Links buyers marked activated (and so closed), against links delivered. */
+  /** Link products only: links buyers marked activated, against links delivered. Buff excluded. */
   activation: { delivered: number; activated: number; activatedToday: number };
+  /** Buff only: delivered top-ups and buyers who confirmed token reflected. */
+  buffConfirmation: { delivered: number; reflected: number; reflectedToday: number };
 }
 
 async function totals(db: Db, since?: Date): Promise<Totals> {
@@ -78,12 +81,12 @@ async function totals(db: Db, since?: Date): Promise<Totals> {
   const [row] = await db
     .select({
       orders: sql<number>`count(*)::int`,
-      links: sql<number>`coalesce(sum(${orders.quantity}), 0)::int`,
+      units: sql<number>`coalesce(sum(${orders.quantity}), 0)::int`,
       revenueNgn: sql<number>`coalesce(sum(${orders.amountNgn}), 0)::int`,
     })
     .from(orders)
     .where(and(...conditions));
-  return { orders: row?.orders ?? 0, links: row?.links ?? 0, revenueNgn: row?.revenueNgn ?? 0 };
+  return { orders: row?.orders ?? 0, units: row?.units ?? 0, revenueNgn: row?.revenueNgn ?? 0 };
 }
 
 
@@ -195,8 +198,23 @@ async function activation(db: Db, now: Date): Promise<SalesStats['activation']> 
       activated: sql<number>`count(${orderItems.activatedAt})::int`,
       activatedToday: sql<number>`(count(*) filter (where ${orderItems.activatedAt} >= ${startOfWatDay(now).toISOString()}::timestamptz))::int`,
     })
-    .from(orderItems);
+    .from(orderItems)
+    .innerJoin(orders, eq(orders.id, orderItems.orderId))
+    // Link-delivery products only; buff top-ups are counted in buffConfirmation.
+    .where(sql`${orders.productKey} not like 'buff-%'`);
   return { delivered: row?.delivered ?? 0, activated: row?.activated ?? 0, activatedToday: row?.activatedToday ?? 0 };
+}
+
+async function buffConfirmation(db: Db, now: Date): Promise<SalesStats['buffConfirmation']> {
+  const [row] = await db
+    .select({
+      delivered: sql<number>`(count(*) filter (where ${orders.deliveredAt} is not null or ${orders.status} = 'delivered'))::int`,
+      reflected: sql<number>`count(${orders.activatedConfirmedAt})::int`,
+      reflectedToday: sql<number>`(count(*) filter (where ${orders.activatedConfirmedAt} >= ${startOfWatDay(now).toISOString()}::timestamptz))::int`,
+    })
+    .from(orders)
+    .where(and(eq(orders.source, 'purchase'), sql`${orders.productKey} like 'buff-%'`));
+  return { delivered: row?.delivered ?? 0, reflected: row?.reflected ?? 0, reflectedToday: row?.reflectedToday ?? 0 };
 }
 
 /** A titled section of /stats and the daily summary. */
@@ -206,9 +224,9 @@ export interface StatsBlock {
 }
 
 const howMany = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
-export const totalsLine = (t: Totals) => `${howMany(t.orders, 'order', 'orders')} · ${howMany(t.links, 'link', 'links')} · ${naira(t.revenueNgn)}`;
+export const totalsLine = (t: Totals) => `${howMany(t.orders, 'order', 'orders')} · ${howMany(t.units, 'unit', 'units')} · ${naira(t.revenueNgn)}`;
 
-/** Sales, orders open right now, activations and referrals: one block each. */
+/** Sales, orders open right now, per-kind confirmations and referrals: one block each. */
 const pct = (part: number, whole: number) => whole > 0 ? `${((part / whole) * 100).toFixed(1)}%` : 'n/a';
 
 function funnelLines(f: FunnelStats, openedLabel: string): string[] {
@@ -249,14 +267,19 @@ export function statsBlocks(s: SalesStats, r: ReferralStats, linkPriceCents?: nu
     },
     {
       title: 'buff sales',
-      lines: s.buff.map((b) => `${b.label}: ${howMany(b.paidOrders, 'paid order', 'paid orders')} · ${naira(b.revenueNgn)}`),
+      lines: [
+        ...s.buff.map((b) => `${b.label}: ${howMany(b.paidOrders, 'paid order', 'paid orders')} · ${naira(b.revenueNgn)}`),
+        `delivered: ${s.buffConfirmation.delivered} · token reflected: ${s.buffConfirmation.reflected} (today: ${s.buffConfirmation.reflectedToday})`,
+      ],
     },
     { title: 'sales', lines: [`today: ${totalsLine(s.today)}`, `all time: ${totalsLine(s.total)}`] },
     { title: 'right now', lines: [`in progress: ${s.inProgress}`, `waiting for payment: ${s.pending}`, `failures: ${s.failures}`] },
-    { title: 'activations', lines: [`${a.activated} of ${a.delivered} delivered links${rate}`, `today: ${a.activatedToday}`] },
+    ...(a.delivered > 0
+      ? [{ title: 'link activations', lines: [`${a.activated} of ${a.delivered} delivered links${rate}`, `today: ${a.activatedToday}`] }]
+      : []),
     {
       title: 'referrals',
-      lines: [`friends who bought: ${r.qualified}`, `free links granted: ${r.rewardsGranted}`, `cost: ${howMany(r.rewardLinks, 'link', 'links')}${cost}`],
+      lines: [`friends who bought: ${r.qualified}`, `free referral bundles granted: ${r.rewardsGranted}`, `cost: ${howMany(r.rewardLinks, 'unit', 'units')}${cost}`],
     },
   ];
 }
@@ -278,7 +301,7 @@ export function salesSince(db: Db, since: Date): Promise<Totals> {
 
 export async function salesStats(db: Db, now = new Date()): Promise<SalesStats> {
   const user = await userStats(db, now);
-  const [today, total, failures, inProgress, pending, activated, funnel, drafts, buff] = await Promise.all([
+  const [today, total, failures, inProgress, pending, activated, buffConfirmed, funnel, drafts, buff] = await Promise.all([
     totals(db, startOfWatDay(now)),
     totals(db),
     db
@@ -294,6 +317,7 @@ export async function salesStats(db: Db, now = new Date()): Promise<SalesStats> 
       .from(orders)
       .where(and(eq(orders.status, 'awaiting_payment'), sql`${orders.expiresAt} > now()`)),
     activation(db, now),
+    buffConfirmation(db, now),
     funnelStats(db, now, user),
     draftStats(db),
     buffStats(db),
@@ -305,6 +329,7 @@ export async function salesStats(db: Db, now = new Date()): Promise<SalesStats> 
     inProgress: inProgress[0]?.n ?? 0,
     pending: pending[0]?.n ?? 0,
     activation: activated,
+    buffConfirmation: buffConfirmed,
     users: user,
     funnelToday: funnel.today,
     funnelTotal: funnel.total,

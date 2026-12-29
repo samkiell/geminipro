@@ -249,7 +249,7 @@ describe('fulfil', () => {
     expect(item?.deliveredAt).toBeNull();
     const [user] = await testDb.db.select().from(users).where(eq(users.telegramId, 42));
     expect(user?.blocked).toBe(true);
-    expect(alerts.map((a) => a.title)).toEqual(['could not deliver links']);
+    expect(alerts.map((a) => a.title)).toEqual(['could not send delivery']);
   });
 
   it('a transient send failure hands the order back, and the retry delivers without rebuying', async () => {

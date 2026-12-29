@@ -203,7 +203,7 @@ describe('qualification and rewards', () => {
 
     const [reward] = await rewardOrders();
     expect(reward?.status).toBe('needs_attention');
-    expect(alerts.some((a) => a.title === 'free referral link not sent yet')).toBe(true);
+    expect(alerts.some((a) => a.title === 'free referral bundle not sent yet')).toBe(true);
     // The buyer is not told "payment confirmed" for a free link.
     expect(tg.textsTo(REFERRER).some((t) => t.startsWith('payment confirmed'))).toBe(false);
 

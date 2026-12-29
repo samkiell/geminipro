@@ -5,7 +5,9 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import { registerAdmin } from '../src/bot/admin.js';
 import { registerBot } from '../src/bot/bot.js';
 import { createFlows } from '../src/bot/flows.js';
-import { events, orderItems, users } from '../src/db/schema.js';
+import { events, orderItems, orders, users } from '../src/db/schema.js';
+import { DEFAULT_CATALOGUE } from '../src/catalogue.js';
+import { paymentReference } from '../src/services/orders.js';
 import type { Alert } from '../src/services/notifier.js';
 import { computeAvailability, ResellerClient } from '../src/services/reseller.js';
 import { getOfferText, isPaused } from '../src/services/settings.js';
@@ -42,7 +44,7 @@ afterEach(async () => {
   await mock.close();
 });
 
-function makeBot(): Bot {
+function makeBot(opts: { unicodes?: { configured: () => boolean; buffBalance: () => Promise<{ balanceIdr: number; buffPriceIdr: number; priceLive: boolean; buffsLeft: number }> }; catalogue?: typeof DEFAULT_CATALOGUE } = {}): Bot {
   const reseller = new ResellerClient({ baseUrl: mock.url, apiKey: 'k', productId: 1, maxQtyPerOrder: 10, timeoutMs: 2_000, backoffMs: 1 });
   const flows = createFlows({
     db: testDb.db,
@@ -81,6 +83,8 @@ function makeBot(): Bot {
         adminIds: [ADMIN],
         reseller,
         productId: 1,
+        unicodes: opts.unicodes,
+        catalogue: opts.catalogue,
         flows,
         notify: (a) => alerts.push(a),
       }),
@@ -132,7 +136,7 @@ describe('admin commands', () => {
 
   it('/balance shows the reseller balance and the links it covers', async () => {
     await makeBot().handleUpdate(command('/balance', ADMIN));
-    expect(lastTextTo(ADMIN)).toContain('balance: $10.00 (covers 8 links at $1.20)');
+    expect(lastTextTo(ADMIN)).toContain('link reseller balance: $10.00 (covers 8 links at $1.20)');
     expect(lastTextTo(ADMIN)).toContain('stock: 20');
   });
 
@@ -160,11 +164,11 @@ describe('admin commands', () => {
     await testDb.db.update(users).set({ username: 'tunde' }).where(eq(users.telegramId, BUYER));
     const bot = makeBot();
     await bot.handleUpdate(command('/stats', ADMIN));
-    expect(lastTextTo(ADMIN)).toContain('<b>sales</b>\n<blockquote>today: 1 order · 1 link · ₦3,500\nall time: 1 order · 1 link · ₦3,500</blockquote>');
+    expect(lastTextTo(ADMIN)).toContain('<b>sales</b>\n<blockquote>today: 1 order · 1 unit · ₦3,500\nall time: 1 order · 1 unit · ₦3,500</blockquote>');
     expect(lastTextTo(ADMIN)).toContain('<b>right now</b>\n<blockquote>in progress: 0\nwaiting for payment: 0\nfailures: 0</blockquote>');
     expect(tg.sent.at(-1)?.html).toBe(true);
     await bot.handleUpdate(command('/allorders', ADMIN));
-    expect(lastTextTo(ADMIN)).toContain(`${order.orderNo} · 1 · ₦3,500 · delivered · @tunde`);
+    expect(lastTextTo(ADMIN)).toContain(`${order.orderNo} · Gemini Pro · ₦3,500 · delivered · @tunde`);
     await bot.handleUpdate(command(`/order ${order.orderNo.toLowerCase()}`, ADMIN));
     expect(lastTextTo(ADMIN)).toContain(`${order.orderNo} · delivered\nbuyer: @tunde (42)`);
     expect(tg.textsTo(ADMIN).join('\n')).not.toContain('https://one.google.com');
@@ -207,7 +211,7 @@ describe('admin commands', () => {
     expect(lastTextTo(ADMIN)).toBe(`every link of ${order.orderNo} is activated and closed. nothing to resend.`);
     expect(tg.textsTo(BUYER)).toEqual([]);
     await bot.handleUpdate(command('/stats', ADMIN));
-    expect(lastTextTo(ADMIN)).toContain('<b>activations</b>\n<blockquote>1 of 1 delivered links (100%)\ntoday: 1</blockquote>');
+    expect(lastTextTo(ADMIN)).toContain('<b>link activations</b>\n<blockquote>1 of 1 delivered links (100%)\ntoday: 1</blockquote>');
     await bot.handleUpdate(command(`/order ${order.orderNo}`, ADMIN));
     expect(lastTextTo(ADMIN)).toMatch(/link 1: completed, delivered, activated \d+ \w+, \d{1,2}:\d\d[ap]m wat/);
   });
@@ -238,7 +242,7 @@ describe('admin commands', () => {
       'resume sales',
     ]);
     await bot.handleUpdate(tap('ad:p:balance', panel));
-    expect(tg.get(panel)?.text).toContain('balance: $10.00');
+    expect(tg.get(panel)?.text).toContain('link reseller balance: $10.00');
     expect(tg.buttons(panel).map((b) => b.text)).toEqual(['‹ panel']);
   });
 
@@ -262,6 +266,55 @@ describe('admin commands', () => {
     await bot.handleUpdate(tap(data, panel)); // double tap
     expect(mock.state.orders).toHaveLength(1);
     expect(tg.textsTo(BUYER).filter((t) => t.startsWith('replacement for order'))).toHaveLength(1);
+  });
+
+  it('buff order view is dynamic: no link, no replace, token reflected', async () => {
+    const id = crypto.randomUUID();
+    await testDb.db.insert(users).values({ telegramId: BUYER, username: 'buyer' }).onConflictDoNothing();
+    await testDb.db.insert(orders).values({
+      id, telegramId: BUYER, quantity: 1, productKey: 'buff-1b', productLabel: 'Muse buff 1B, your account',
+      inviteCode: 'ABC123', unitPriceNgn: 500, amountNgn: 500, status: 'delivered',
+      paymentReference: paymentReference(id), checkoutId: 'chk_bufftest', paidAt: new Date(), deliveredAt: new Date(),
+      activatedConfirmedAt: new Date(),
+    });
+    await testDb.db.insert(orderItems).values({
+      orderId: id, idx: 0, idempotencyKey: `${id}-0`, status: 'completed',
+      resellerOrderCode: 'UD-123', activationLink: '1B tokens added', deliveredAt: new Date(), activatedAt: new Date(),
+    });
+    const [order] = await testDb.db.select().from(orders).where(eq(orders.id, id));
+    const bot = makeBot({ catalogue: DEFAULT_CATALOGUE });
+    await bot.handleUpdate(command(`/order ${order!.orderNo}`, ADMIN));
+    const text = lastTextTo(ADMIN);
+    expect(text).toContain('product: buff 1B · 1B tokens · ₦500');
+    expect(text).toContain('invite code: AB***3');
+    expect(text).toContain('supplier order: UD-123 · completed, delivered, token reflected');
+    expect(text).toContain('token reflected ✅');
+    expect(text.toLowerCase()).not.toContain('link');
+    expect(text).not.toContain('activated');
+    const buttons = tg.buttons(tg.sent.at(-1)?.id).map((b) => b.text);
+    expect(buttons).toEqual(['resend delivery to buyer', '‹ all orders', '‹ panel']);
+    await bot.handleUpdate(command(`/replace ${order!.orderNo}`, ADMIN));
+    expect(lastTextTo(ADMIN)).toContain('no link to replace');
+    expect(mock.state.orders).toHaveLength(0);
+    await bot.handleUpdate(command('/stats', ADMIN));
+    expect(lastTextTo(ADMIN)).not.toContain('link activations');
+    expect(lastTextTo(ADMIN)).toContain('token reflected: 1');
+    expect(lastTextTo(ADMIN)).not.toContain('free links');
+  });
+
+  it('/balance uses Unicodes IDR for buff, not the link reseller product', async () => {
+    const bot = makeBot({
+      catalogue: DEFAULT_CATALOGUE,
+      unicodes: {
+        configured: () => true,
+        buffBalance: async () => ({ balanceIdr: 8500, buffPriceIdr: 850, priceLive: true, buffsLeft: 10 }),
+      },
+    });
+    await bot.handleUpdate(command('/balance', ADMIN));
+    expect(lastTextTo(ADMIN)).toContain('unicodes balance: Rp8,500 (IDR)');
+    expect(lastTextTo(ADMIN)).toContain('buffs left: about 10B');
+    expect(lastTextTo(ADMIN)).not.toContain('link reseller');
+    expect(lastTextTo(ADMIN)).not.toContain('Product was not found');
   });
 
   it('find an order and change offer text ask for a reply, and act on it', async () => {

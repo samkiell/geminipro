@@ -14,6 +14,10 @@ import type { Logger } from '../util/logger.js';
 import type { Flows } from './flows.js';
 import { escapeHtml, type Keyboard, type OutMessage, type TelegramPort } from './telegram.js';
 import { linksMessages, naira, watDateTime, type UiFacts } from './views.js';
+import {
+  buffBForKey, maskInviteCode, productBehaviourForKey, productShortLabelForKey, type CatalogueProduct,
+} from '../catalogue.js';
+import type { UnicodesSupplier } from '../suppliers/unicodes.js';
 
 // Admin commands (docs/PRD.md 8.8), only for ADMIN_TELEGRAM_IDS. For anyone else these commands
 // do not exist: they fall through to the buyer side, which answers like any unknown command.
@@ -27,6 +31,9 @@ export interface AdminDeps {
   adminIds: number[];
   reseller: Pick<ResellerClient, 'getBalance' | 'getProduct' | 'createOrder'>;
   productId: number;
+  /** Buff supplier (Unicodes). Balance view is dynamic per enabled product kind. */
+  unicodes?: Pick<UnicodesSupplier, 'configured' | 'buffBalance'>;
+  catalogue?: CatalogueProduct[];
   flows: Pick<Flows, 'orderChanged'>;
   notify: Notify;
   /** Shows the album's photos above /proofs. */
@@ -35,7 +42,7 @@ export interface AdminDeps {
 
 const PANEL_TEXT = [
   'admin panel. tap a button, or type a command:',
-  '/order GP-1042 · /resend GP-1042 · /replace GP-1042',
+  '/order GP-1042 · /resend GP-1042 · /replace GP-1042 (link products only)',
   '/offertext <text> · /pause · /resume',
   '/stats · /balance · /allorders · /leads · /proofs',
 ].join('\n');
@@ -71,6 +78,15 @@ const DATE_LIKE = new RegExp(`\\b\\d{1,2}(st|nd|rd|th)?\\s+${MONTH}\\b|\\b${MONT
 
 const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
 
+function plainSupplierError(err: unknown): string {
+  const e = err as { code?: unknown; message?: unknown };
+  if (e.code === 'invalid_api_key') return 'api key rejected. check the key on Render.';
+  if (e.code === 'not_configured') return 'not configured.';
+  const msg = String(e.message ?? err ?? 'unknown error');
+  // Never echo anything key-shaped.
+  return msg.replace(/\b[A-Za-z0-9_-]{24,}\b/g, '[redacted]').slice(0, 160);
+}
+
 export function registerAdmin(bot: Bot, deps: AdminDeps): void {
   const { db, port } = deps;
   const admin = bot.filter((ctx): ctx is Context & { from: NonNullable<Context['from']> } =>
@@ -81,35 +97,56 @@ export function registerAdmin(bot: Bot, deps: AdminDeps): void {
   // ------------------------------------------------------------ views
 
   async function balanceView(): Promise<string> {
-    try {
-      const [balance, product, reserved, paused] = await Promise.all([
-        deps.reseller.getBalance(),
-        deps.reseller.getProduct(deps.productId),
-        reservedUnits(db),
-        isPaused(db),
-      ]);
-      const covers = product.priceCents > 0 ? Math.floor(balance.balanceCents / product.priceCents) : 0;
-      return [
-        `balance: $${(balance.balanceCents / 100).toFixed(2)} (covers ${covers} links at $${(product.priceCents / 100).toFixed(2)})`,
-        `stock: ${product.stock}${product.inStock ? '' : ' (out of stock)'}`,
-        `links promised to open orders: ${reserved}`,
-        `links you can still sell: ${Math.max(0, Math.min(covers, product.stock) - reserved)}`,
-        `sales: ${paused ? 'paused' : 'on'}`,
-      ].join('\n');
-    } catch (err) {
-      return `could not reach the reseller: ${(err as Error).message}`;
+    const paused = await isPaused(db).catch(() => false);
+    const enabled = (deps.catalogue ?? []).filter((p) => p.enabled);
+    const wantBuff = enabled.some((p) => p.kind === 'buff-invite') || (!enabled.length && Boolean(deps.unicodes?.configured()));
+    const wantLink = !deps.catalogue || enabled.some((p) => p.kind === 'ready-account');
+    const lines: string[] = [];
+    if (wantBuff) {
+      if (!deps.unicodes?.configured()) {
+        lines.push('unicodes (buff): not configured. set UNICODES_API_KEY on Render.');
+      } else {
+        try {
+          const b = await deps.unicodes.buffBalance();
+          lines.push(
+            `unicodes balance: Rp${b.balanceIdr.toLocaleString('en-US')} (IDR)`,
+            `buff price: Rp${b.buffPriceIdr.toLocaleString('en-US')} per 1B${b.priceLive ? '' : ' (documented price, live price unavailable)'}`,
+            `buffs left: about ${b.buffsLeft}B`,
+          );
+        } catch (err) {
+          lines.push(`unicodes balance unavailable: ${plainSupplierError(err)}`);
+        }
+      }
     }
+    if (wantLink) {
+      try {
+        const [balance, product, reserved] = await Promise.all([
+          deps.reseller.getBalance(),
+          deps.reseller.getProduct(deps.productId),
+          reservedUnits(db),
+        ]);
+        const covers = product.priceCents > 0 ? Math.floor(balance.balanceCents / product.priceCents) : 0;
+        lines.push(
+          `link reseller balance: $${(balance.balanceCents / 100).toFixed(2)} (covers ${covers} links at $${(product.priceCents / 100).toFixed(2)})`,
+          `stock: ${product.stock}${product.inStock ? '' : ' (out of stock)'}`,
+          `links promised to open orders: ${reserved}`,
+          `links you can still sell: ${Math.max(0, Math.min(covers, product.stock) - reserved)}`,
+        );
+      } catch (err) {
+        lines.push(`link reseller balance unavailable: ${plainSupplierError(err)}`);
+      }
+    }
+    if (!lines.length) lines.push('no supplier balance to show: no enabled products configured.');
+    lines.push(`sales: ${paused ? 'paused' : 'on'}`);
+    return lines.join('\n');
   }
 
   async function statsView(): Promise<OutMessage> {
-    const [s, refs, priceCents] = await Promise.all([
-      salesStats(db),
-      referralStats(db),
-      deps.reseller
-        .getProduct(deps.productId)
-        .then((p) => p.priceCents)
-        .catch(() => undefined),
-    ]);
+    const [s, refs] = await Promise.all([salesStats(db), referralStats(db)]);
+    // Referral reward cost is a link-product figure; only ask that reseller when rewards exist.
+    const priceCents = refs.rewardsGranted > 0
+      ? await deps.reseller.getProduct(deps.productId).then((p) => p.priceCents).catch(() => undefined)
+      : undefined;
     return { text: `<b>stats</b> · ${escapeHtml(watDateTime(new Date()))}\n${blocksHtml(statsBlocks(s, refs, priceCents))}`, html: true };
   }
 
@@ -123,13 +160,13 @@ export function registerAdmin(bot: Bot, deps: AdminDeps): void {
       .orderBy(desc(orders.createdAt))
       .limit(10);
     if (rows.length === 0) return { text: 'no paid orders yet.', keyboard: BACK };
-    const status = (o: Order) => `${o.status.replace('_', ' ')}${o.activatedConfirmedAt ? ', activated' : ''}`;
+    const status = (o: Order) => `${o.status.replace('_', ' ')}${o.activatedConfirmedAt ? `, ${productBehaviourForKey(o.productKey).confirmationLabel}` : ''}`;
     return {
       text: [
         'last 10 paid orders. tap one to open it.',
         ...rows.map(
           ({ order: o, username }) =>
-            `${o.orderNo} · ${o.quantity} · ${naira(o.amountNgn)} · ${status(o)} · ${username ? `@${username}` : o.telegramId} · ${watDateTime(o.createdAt)}`,
+            `${o.orderNo} · ${productShortLabelForKey(o.productKey, o.productLabel)} · ${naira(o.amountNgn)} · ${status(o)} · ${username ? `@${username}` : o.telegramId} · ${watDateTime(o.createdAt)}`,
         ),
       ].join('\n'),
       keyboard: [...rows.map(({ order: o }) => [{ text: `${o.orderNo} · ${status(o)}`, data: `ad:o:${o.id}` }]), ...BACK],
@@ -184,42 +221,66 @@ export function registerAdmin(bot: Bot, deps: AdminDeps): void {
     };
   }
 
-  /** One order, links never shown: resend, send them to me, replace. */
+  /** One order, dynamic by product kind. Link values are never shown here. */
   async function orderView(order: Order): Promise<OutMessage> {
+    const behaviour = productBehaviourForKey(order.productKey);
     const [user] = await db.select().from(users).where(eq(users.telegramId, order.telegramId));
     const items = await db.select().from(orderItems).where(eq(orderItems.orderId, order.id)).orderBy(asc(orderItems.idx));
-    const itemLines = items.map((i) =>
-      [
-        `link ${i.idx + 1}${i.idx >= order.quantity ? ' (replacement)' : ''}: ${i.status}`,
-        ...(i.deliveredAt ? ['delivered'] : []),
-        ...(i.activatedAt ? [`activated ${watDateTime(i.activatedAt)}`] : []),
-      ].join(', ') + (i.error ? ` (${i.error})` : ''),
-    );
-    const hasLinks = items.some((i) => i.activationLink);
+    const confirmed = order.activatedConfirmedAt || items.some((i) => i.activatedAt);
+    const lines: string[] = [
+      `${order.orderNo} · ${order.status.replace('_', ' ')}${confirmed ? ` · ${behaviour.confirmationLabel} ✅` : ''}`,
+      `buyer: ${user?.username ? `@${user.username}` : (user?.firstName ?? '')} (${order.telegramId})${user?.blocked ? ' · blocked the bot' : ''}`,
+    ];
     const keyboard: Keyboard = [];
-    if (hasLinks) {
-      keyboard.push([
-        { text: 'resend to buyer', data: `ad:resend:${order.id}` },
-        { text: 'send me the links', data: `ad:links:${order.id}` },
-      ]);
+    if (behaviour.deliveryMode === 'invite-topup') {
+      const buffB = buffBForKey(order.productKey) * order.quantity;
+      lines.push(
+        `product: ${productShortLabelForKey(order.productKey, order.productLabel)} · ${buffB}B tokens · ${naira(order.amountNgn)}`,
+        `invite code: ${maskInviteCode(order.inviteCode) ?? 'not sent yet'}`,
+      );
+      for (const i of items) {
+        lines.push(
+          `supplier order: ${i.resellerOrderCode ?? 'not created yet'} · ${i.status}` +
+          `${i.deliveredAt ? ', delivered' : ''}` +
+          `${i.activatedAt ? `, token reflected ${watDateTime(i.activatedAt)}` : ''}` +
+          `${i.error ? ` (${i.error})` : ''}`,
+        );
+      }
+      if (items.some((i) => i.activationLink)) {
+        keyboard.push([{ text: 'resend delivery to buyer', data: `ad:resend:${order.id}` }]);
+      }
+    } else {
+      lines.push(
+        `product: ${productShortLabelForKey(order.productKey, order.productLabel)} · ${order.quantity} ${plural(order.quantity, behaviour.unitSingular, behaviour.unitPlural)} · ${naira(order.amountNgn)}`,
+      );
+      for (const i of items) {
+        lines.push(
+          `link ${i.idx + 1}${i.idx >= order.quantity ? ' (replacement)' : ''}: ${i.status}` +
+          `${i.deliveredAt ? ', delivered' : ''}` +
+          `${i.activatedAt ? `, activated ${watDateTime(i.activatedAt)}` : ''}` +
+          `${i.error ? ` (${i.error})` : ''}`,
+        );
+      }
+      if (items.some((i) => i.activationLink)) {
+        keyboard.push([
+          { text: 'resend to buyer', data: `ad:resend:${order.id}` },
+          { text: 'send me the links', data: `ad:links:${order.id}` },
+        ]);
+      }
+      if (order.paidAt && behaviour.supportsReplacement) {
+        keyboard.push([{ text: 'replace a link', data: `ad:replace:${order.id}` }]);
+      }
     }
-    if (order.paidAt) keyboard.push([{ text: 'replace a link', data: `ad:replace:${order.id}` }]);
+    lines.push(
+      `ordered ${watDateTime(order.createdAt)}${order.paidAt ? ` · paid ${watDateTime(order.paidAt)}` : ''}${order.deliveredAt ? ` · delivered ${watDateTime(order.deliveredAt)}` : ''}`,
+      ...(order.error ? [`error: ${order.error}`] : []),
+      ...(order.checkoutId ? [`checkout: ${order.checkoutId}`] : []),
+    );
     keyboard.push([
       { text: '‹ all orders', data: 'ad:p:orders' },
       { text: '‹ panel', data: 'ad:p:home' },
     ]);
-    return {
-      text: [
-        `${order.orderNo} · ${order.status.replace('_', ' ')}${order.activatedConfirmedAt ? ' · activated ✅' : ''}`,
-        `buyer: ${user?.username ? `@${user.username}` : (user?.firstName ?? '')} (${order.telegramId})${user?.blocked ? ' · blocked the bot' : ''}`,
-        `${order.quantity} links · ${naira(order.amountNgn)}`,
-        `ordered ${watDateTime(order.createdAt)}${order.paidAt ? ` · paid ${watDateTime(order.paidAt)}` : ''}${order.deliveredAt ? ` · delivered ${watDateTime(order.deliveredAt)}` : ''}`,
-        ...itemLines,
-        ...(order.error ? [`error: ${order.error}`] : []),
-        ...(order.checkoutId ? [`checkout: ${order.checkoutId}`] : []),
-      ].join('\n'),
-      keyboard,
-    };
+    return { text: lines.join('\n'), keyboard };
   }
 
   async function orderFromArg(ctx: Context, arg: string): Promise<Order | undefined> {
@@ -240,8 +301,11 @@ export function registerAdmin(bot: Bot, deps: AdminDeps): void {
       .from(orderItems)
       .where(and(eq(orderItems.orderId, order.id), isNotNull(orderItems.activationLink)))
       .orderBy(asc(orderItems.idx));
-    if (items.length === 0) return `${order.orderNo} has no links yet.`;
-    const open = order.productKey.startsWith('buff-') ? items : items.filter((i) => !i.activatedAt);
+    const behaviour = productBehaviourForKey(order.productKey);
+    if (items.length === 0) return behaviour.deliveryMode === 'invite-topup'
+      ? `${order.orderNo} has no delivery yet.`
+      : `${order.orderNo} has no links yet.`;
+    const open = behaviour.deliveryMode === 'invite-topup' ? items : items.filter((i) => !i.activatedAt);
     if (open.length === 0) return `every link of ${order.orderNo} is activated and closed. nothing to resend.`;
     const parts = linksMessages({
       orderNo: order.orderNo,
@@ -266,6 +330,7 @@ export function registerAdmin(bot: Bot, deps: AdminDeps): void {
     await db.update(users).set({ blocked: false }).where(eq(users.telegramId, order.telegramId));
     deps.flows.orderChanged(order.id);
     const closed = items.length - open.length;
+    if (behaviour.deliveryMode === 'invite-topup') return `resent delivery for ${order.orderNo} (${productShortLabelForKey(order.productKey, order.productLabel)}) to the buyer.`;
     return `sent ${open.length} ${plural(open.length, 'link', 'links')} of ${order.orderNo} to the buyer.${
       closed > 0 ? ` ${closed} activated (closed) ${plural(closed, 'was', 'were')} not resent.` : ''
     }`;
@@ -276,6 +341,9 @@ export function registerAdmin(bot: Bot, deps: AdminDeps): void {
    * The key comes from the admin's command or confirm button, so a repeat can never buy twice.
    */
   async function replace(order: Order, requestKey: string): Promise<string> {
+    if (!productBehaviourForKey(order.productKey).supportsReplacement) {
+      return `${order.orderNo} is ${productShortLabelForKey(order.productKey, order.productLabel)}: no link to replace. use /resend ${order.orderNo} to resend the delivery message.`;
+    }
     if (!order.paidAt) return `${order.orderNo} is not paid.`;
     const idempotencyKey = `${order.id}-r-${requestKey}`;
     let bought: { orderCode: string; value: string };
@@ -325,6 +393,10 @@ export function registerAdmin(bot: Bot, deps: AdminDeps): void {
 
   /** The links in the admin's own chat (to pass on by WhatsApp). Activated ones stay closed. */
   async function linksToAdmin(ctx: Context, order: Order): Promise<void> {
+    if (!productBehaviourForKey(order.productKey).supportsDeliveryLinks) {
+      await reply(ctx, { text: `${order.orderNo} is ${productShortLabelForKey(order.productKey, order.productLabel)}: tokens go to the buyer's own account, there are no links.` });
+      return;
+    }
     const items = await db
       .select()
       .from(orderItems)
@@ -502,7 +574,9 @@ export function registerAdmin(bot: Bot, deps: AdminDeps): void {
     if (kind === 'o') return show(await orderView(order));
     if (kind === 'resend') await port.send(chat, { text: await resend(order) });
     if (kind === 'links') await linksToAdmin(ctx, order);
-    if (kind === 'replace' && messageId) {
+    if (kind === 'replace' && messageId && !productBehaviourForKey(order.productKey).supportsReplacement) {
+      await port.send(chat, { text: `${order.orderNo} has no link to replace.` });
+    } else if (kind === 'replace' && messageId) {
       // A replacement costs money: one more tap to confirm. The nonce makes a double tap one purchase.
       await port.setButtons(chat, messageId, [
         [{ text: `yes, buy and send 1 replacement for ${order.orderNo}`, data: `ad:rk:${order.id}:${Date.now().toString(36)}` }],

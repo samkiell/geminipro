@@ -33,7 +33,7 @@ import { ensureRefCode, referralLink, referralProgress, type ReferralConfig } fr
 import type { ResellerClient } from '../services/reseller.js';
 import { getOfferText, isPaused } from '../services/settings.js';
 import type { Logger } from '../util/logger.js';
-import { DEFAULT_CATALOGUE, enabledProducts, productByKey, type CatalogueProduct, type ProductKey } from '../catalogue.js';
+import { DEFAULT_CATALOGUE, enabledProducts, isBuffInviteKey, productByKey, type CatalogueProduct, type ProductKey } from '../catalogue.js';
 import { parseInviteCode } from '../suppliers/types.js';
 import type { OutMessage, TelegramPort } from './telegram.js';
 import {
@@ -211,7 +211,7 @@ export function createFlows(deps: FlowDeps) {
 
   /** The most this buyer could have in one order right now. Their own unpaid order counts as theirs. */
   async function availableFor(order?: Order, product?: CatalogueProduct): Promise<number> {
-    if (product?.kind === 'buff-invite' || order?.productKey.startsWith('buff-')) return 1;
+    if (product?.kind === 'buff-invite' || isBuffInviteKey(order?.productKey)) return 1;
     try {
       const own = order && UNPAID_OPEN.includes(order.status) ? order.quantity : 0;
       const supplierId = product?.supplierProductId ?? order?.supplierProductId ?? undefined;
@@ -372,7 +372,7 @@ export function createFlows(deps: FlowDeps) {
 
     const maxQuantity = await availableFor(undefined, product);
     const price = priceFor(quantity, deps.pricing, product.priceNgn);
-    const inviteCode = existingDraft?.productKey.startsWith('buff-') ? existingDraft.inviteCode : null;
+    const inviteCode = existingDraft && isBuffInviteKey(existingDraft.productKey) ? existingDraft.inviteCode : null;
     const card = draftCard({
       quantity,
       product,
@@ -424,7 +424,7 @@ export function createFlows(deps: FlowDeps) {
   /** Buyer sends invite code as text while a buff draft is open. True if consumed. */
   async function handleInviteCode(telegramId: number, text: string): Promise<boolean> {
     const draft = await getOrderDraft(db, telegramId);
-    if (!draft || !draft.productKey.startsWith('buff-')) return false;
+    if (!draft || !isBuffInviteKey(draft.productKey)) return false;
     const code = parseInviteCode(text);
     if (!code) {
       if (!/^[A-Za-z0-9]{4,8}$/.test(text.trim())) return false;
@@ -707,7 +707,7 @@ export function createFlows(deps: FlowDeps) {
     if (!order) return 'not_found';
     const links = await deliveredLinks(db, order.id);
     if (links.length === 0) return 'none';
-    const open = order.productKey.startsWith('buff-') ? links : links.filter((l) => !l.activatedAt);
+    const open = isBuffInviteKey(order.productKey) ? links : links.filter((l) => !l.activatedAt);
     if (open.length === 0) {
       await port.send(telegramId, {
         text: `delivery for order ${order.orderNo} is saved and closed. enjoy your Muse tokens ✅`,
@@ -758,7 +758,7 @@ export function createFlows(deps: FlowDeps) {
     const found = await findOwnLink(db, telegramId, itemId);
     if (!found) return false;
     const { item, order } = found;
-    if (order.productKey.startsWith('buff-')) {
+    if (isBuffInviteKey(order.productKey)) {
       const closed = step === 'yes' ? await closeLinks(db, order.id, [item.id]) : [];
       await refreshLinkMessages(order, [messageId, ...closed.flatMap((c) => c.messageIds)]);
       return true;

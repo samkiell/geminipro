@@ -31,6 +31,15 @@ describe('clients guard unconfigured', () => {
     await expect(new UnicodesSupplier(undefined).createOrder({ productId: 'muse-token', quantity: 1, inviteCode: 'ABC123', idempotencyKey: 'k' })).rejects.toMatchObject({ code: 'not_configured' });
     await expect(new CheapToolsSupplier(undefined).createOrder({ productId: 'p', quantity: 1, idempotencyKey: 'k' })).rejects.toMatchObject({ code: 'not_configured' });
   });
+  it('unicodes balance parses balanceIdr and live buff price', async () => {
+    const f = vi.fn(async (url: string) => new Response(JSON.stringify(
+      url.endsWith('/balance') ? { ok: true, balanceIdr: 8500 }
+        : { ok: true, products: [{ productId: 'muse-token-1b', priceIdr: 850 }] },
+    ), { status: 200 }));
+    const r = await new UnicodesSupplier('secret-key', 'https://x', f as unknown as typeof fetch).buffBalance();
+    expect(r).toEqual({ balanceIdr: 8500, buffPriceIdr: 850, priceLive: true, buffsLeft: 10 });
+    expect(f.mock.calls.map((c) => c[0])).toEqual(['https://x/balance', 'https://x/products']);
+  });
   it('unicodes sends target invite code, docs shape', async () => {
     const f = vi.fn(async (_url: string, _init?: RequestInit) => new Response(JSON.stringify({ id: 'o1', status: 'PROCESSING' }), { status: 200 }));
     const r = await new UnicodesSupplier('k', 'https://x', f as unknown as typeof fetch).createOrder({ productId: 'muse-token', quantity: 3, inviteCode: 'ABC123', idempotencyKey: 'ord-1' });

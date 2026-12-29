@@ -13,6 +13,8 @@ import { getSetting, setSetting } from './settings.js';
 import { referralStats } from './referrals.js';
 import { isQuietHour } from './reminders.js';
 import { blocksText, salesSince, salesStats, statsBlocks, totalsLine } from './stats.js';
+import type { CatalogueProduct } from '../catalogue.js';
+import type { UnicodesSupplier } from '../suppliers/unicodes.js';
 
 // docs/ARCHITECTURE.md 7.4. Catches whatever the event driven paths missed: a sleeping service,
 // a lost webhook, a crash in the middle of fulfilment. Runs once at boot, then on timers.
@@ -26,6 +28,8 @@ export interface ReconcilerDeps {
   payments: Pick<PaymentProvider, 'verifyPayment'>;
   reseller: Pick<ResellerClient, 'getBalance' | 'getProduct'>;
   productId: number;
+  unicodes?: Pick<UnicodesSupplier, 'configured' | 'buffBalance'>;
+  catalogue?: CatalogueProduct[];
   lowBalanceLinks: number;
   sendNudges: () => Promise<number>;
   sendReminders: () => Promise<number>;
@@ -155,18 +159,30 @@ export function createReconciler(deps: ReconcilerDeps) {
     await setSetting(db, LAST_SUMMARY, t.toISOString());
 
     const [s, recent, ai, refs] = await Promise.all([salesStats(db, t), salesSince(db, lastAt), readUsage(db, t), referralStats(db)]);
-    let reseller = ['unreachable'];
+    const enabled = (deps.catalogue ?? []).filter((p) => p.enabled);
+    const wantBuff = enabled.some((p) => p.kind === 'buff-invite');
+    const wantLink = !deps.catalogue || enabled.some((p) => p.kind === 'ready-account');
+    let reseller: string[] = [];
     let linkPriceCents: number | undefined;
-    try {
-      const [balance, product] = await Promise.all([deps.reseller.getBalance(), deps.reseller.getProduct(deps.productId)]);
-      const covers = product.priceCents > 0 ? Math.floor(balance.balanceCents / product.priceCents) : 0;
-      linkPriceCents = product.priceCents;
-      reseller = [`balance: $${(balance.balanceCents / 100).toFixed(2)}`, `covers: ${covers} links`, `stock: ${product.stock}`];
-    } catch {
-      // keep the placeholder
+    if (wantBuff && deps.unicodes?.configured()) {
+      try {
+        const b = await deps.unicodes.buffBalance();
+        reseller.push(`unicodes balance: Rp${b.balanceIdr.toLocaleString('en-US')}`, `buffs left: about ${b.buffsLeft}B at Rp${b.buffPriceIdr}/1B`);
+      } catch { reseller.push('unicodes: unreachable'); }
     }
+    if (wantLink) {
+      try {
+        const [balance, product] = await Promise.all([deps.reseller.getBalance(), deps.reseller.getProduct(deps.productId)]);
+        const covers = product.priceCents > 0 ? Math.floor(balance.balanceCents / product.priceCents) : 0;
+        linkPriceCents = product.priceCents;
+        reseller.push(`balance: $${(balance.balanceCents / 100).toFixed(2)}`, `covers: ${covers} links`, `stock: ${product.stock}`);
+      } catch {
+        if (!reseller.length) reseller = ['unreachable'];
+      }
+    }
+    if (!reseller.length) reseller = ['unreachable'];
     const blocks = [{ title: `since ${watDateTime(lastAt)}`, lines: [totalsLine(recent)] }, ...statsBlocks(s, refs, linkPriceCents)];
-    blocks.splice(blocks.findIndex((b) => b.title === 'sales') + 1, 0, { title: 'reseller', lines: reseller });
+    blocks.splice(blocks.findIndex((b) => b.title === 'sales') + 1, 0, { title: 'suppliers', lines: reseller });
     blocks.push({
       title: 'ai today',
       lines: [`model calls: ${ai.calls} (${ai.rateLimited} rate limited)`, `answered free: ${ai.free}`, `scripted fallbacks: ${ai.fallbacks}`],
@@ -211,6 +227,19 @@ export function createReconciler(deps: ReconcilerDeps) {
     try {
       if (await standDown()) return;
       await step('balance check', async () => {
+        const enabled = (deps.catalogue ?? []).filter((p) => p.enabled);
+        if (enabled.some((p) => p.kind === 'buff-invite') && deps.unicodes?.configured()) {
+          const b = await deps.unicodes.buffBalance();
+          if (b.buffsLeft < deps.lowBalanceLinks) {
+            deps.notify({
+              level: b.buffsLeft <= 0 ? 'critical' : 'warning',
+              title: 'low unicodes balance',
+              body: `Unicodes balance Rp${b.balanceIdr.toLocaleString('en-US')} covers about ${b.buffsLeft}B of buff at Rp${b.buffPriceIdr}/1B. Top up Unicodes.`,
+              cooldownKey: 'low_unicodes_balance',
+            });
+          }
+        }
+        if (deps.catalogue && !enabled.some((p) => p.kind === 'ready-account')) return;
         const [balance, product, reserved] = await Promise.all([
           deps.reseller.getBalance(),
           deps.reseller.getProduct(deps.productId),

@@ -13,6 +13,7 @@ import { isReward } from './referrals.js';
 import { ResellerError, type ResellerClient } from './reseller.js';
 import { setPaused } from './settings.js';
 import type { UnicodesSupplier } from '../suppliers/unicodes.js';
+import { buffBForKey, isBuffInviteKey, productBehaviourForKey, productShortLabelForKey } from '../catalogue.js';
 
 // docs/ARCHITECTURE.md 7.3. Each link is its own reseller purchase with a fixed idempotency key
 // (`${orderId}-${idx}`), so any number of runs, crashes and retries buy each link at most once.
@@ -73,7 +74,7 @@ export async function fulfil(deps: FulfilmentDeps, orderId: string): Promise<Ful
     if (item.status === 'completed' || item.idx >= order.quantity) continue;
     await renewLease(db, orderId);
     const result = await buyItem(deps, item, log, order.supplierProductId ?? deps.productId, order);
-    if (result !== 'completed') failures.push(`link ${item.idx + 1}: ${result}`);
+    if (result !== 'completed') failures.push(`${productBehaviourForKey(order.productKey).unitSingular} ${item.idx + 1}: ${result}`);
     if (AUTH_FAILED.has(result)) break;
   }
 
@@ -109,7 +110,7 @@ export async function fulfil(deps: FulfilmentDeps, orderId: string): Promise<Ful
       // Delivered only once Telegram accepted the message that carries the link.
       await recordLinkMessage(db, part.itemIds, messageId);
     }
-    log.info({ links: fresh.length }, 'links delivered');
+    log.info({ units: fresh.length, productKey: order.productKey }, 'delivery sent');
   }
 
   if (remaining === 0) {
@@ -119,13 +120,13 @@ export async function fulfil(deps: FulfilmentDeps, orderId: string): Promise<Ful
     return finish(deps, Promise.resolve('delivered'), orderId);
   }
 
-  const reason = failures.join('; ') || 'links not bought yet';
+  const reason = failures.join('; ') || 'delivery not completed yet';
   if (bought.length > 0) {
     await finishFulfilment(db, orderId, 'partial', reason);
     deps.notify({
       level: 'warning',
       title: 'partial order',
-      body: `Order ${order.orderNo}: ${bought.length} of ${order.quantity} links delivered. ${reason}. It will be retried.`,
+      body: `Order ${order.orderNo} (${productShortLabelForKey(order.productKey, order.productLabel)}): ${bought.length} of ${order.quantity} delivered. ${reason}. It will be retried.`,
     });
     return finish(deps, Promise.resolve('partial'), orderId);
   }
@@ -133,10 +134,10 @@ export async function fulfil(deps: FulfilmentDeps, orderId: string): Promise<Ful
   await finishFulfilment(db, orderId, 'needs_attention', reason);
   deps.notify({
     level: 'critical',
-    title: isReward(order) ? 'free referral link not sent yet' : 'paid order not fulfilled',
+    title: isReward(order) ? 'free referral bundle not sent yet' : 'paid order not fulfilled',
     body: isReward(order)
       ? `Referral reward ${order.orderNo} could not be bought yet. ${reason}. It will be retried.`
-      : `Order ${order.orderNo} (${order.quantity} links) is paid but no link could be bought. ${reason}.`,
+      : `Order ${order.orderNo} (${productShortLabelForKey(order.productKey, order.productLabel)}) is paid but not fulfilled. ${reason}.`,
   });
   if (before?.status === 'paid' && !isReward(order)) {
     // First attempt only, so retries do not spam the buyer.
@@ -178,10 +179,10 @@ async function buyItem(deps: FulfilmentDeps, item: OrderItem, log: Logger, produ
       .set({ attempts: sql`${orderItems.attempts} + 1` })
       .where(eq(orderItems.id, item.id));
     try {
-      if (order?.productKey.startsWith('buff-')) {
+      if (order && isBuffInviteKey(order.productKey)) {
         if (!deps.unicodes?.configured()) throw Object.assign(new Error('unicodes not configured'), { code: 'not_configured' });
         if (!order.inviteCode) throw Object.assign(new Error('invite code missing'), { code: 'invite_required' });
-        const buffB = Number(order.productKey.replace('buff-', '').replace('b', '')) || 1;
+        const buffB = buffBForKey(order.productKey);
         funding ??= await startFundingAnimation(deps.port, order.telegramId, deps.fundingAnimationTickMs);
         // Resume polling a previous Unicodes order instead of re-POSTing (no idempotency upstream).
         let r = item.resellerOrderCode
@@ -252,17 +253,17 @@ async function deliveryFailed(
   if (err instanceof SendError && err.kind === 'blocked') {
     await db.update(users).set({ blocked: true }).where(eq(users.telegramId, order.telegramId));
     await finishFulfilment(db, order.id, 'needs_attention', `delivery blocked: ${err.message}`);
-    log.warn({ err: err.message }, 'buyer blocked the bot; links kept for support');
+    log.warn({ err: err.message }, 'buyer blocked the bot; delivery kept for support');
     deps.notify({
       level: 'critical',
-      title: 'could not deliver links',
-      body: `Order ${order.orderNo}: Telegram refused delivery (${err.message}). The links are saved; send them with /resend.`,
+      title: 'could not send delivery',
+      body: `Order ${order.orderNo}: Telegram refused delivery (${err.message}). It is saved; resend with /resend.`,
     });
     return 'needs_attention';
   }
   // Transient: hand the order back so the next run sends the undelivered links again.
   await finishFulfilment(db, order.id, someDeliveredBefore ? 'partial' : 'paid', `delivery failed: ${describe(err)}`);
-  log.warn({ err: describe(err) }, 'link delivery failed, will retry');
+  log.warn({ err: describe(err) }, 'delivery failed, will retry');
   return 'delivery_failed';
 }
 

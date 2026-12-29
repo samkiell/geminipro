@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { orderDrafts, orders, users } from '../src/db/schema.js';
+import { orderDrafts, orderItems, orders, users } from '../src/db/schema.js';
 import { paymentReference } from '../src/services/orders.js';
 import { salesStats, statsBlocks } from '../src/services/stats.js';
 import { createTestDb } from './helpers/db.js';
@@ -42,6 +42,7 @@ async function order(input: {
     createdAt: input.createdAt,
     expiresAt: new Date(NOW.getTime() + 60_000),
   });
+  return id;
 }
 
 describe('salesStats analytics', () => {
@@ -52,9 +53,14 @@ describe('salesStats analytics', () => {
       { telegramId: 3, createdAt: OLD, lastSeenAt: OLD },
       { telegramId: 4, createdAt: OLD, lastSeenAt: RECENT },
     ]);
-    await order({ telegramId: 1, productKey: 'buff-1b', amountNgn: 500, status: 'delivered', inviteCode: 'ABC123', createdAt: TODAY, paidAt: TODAY, deliveredAt: TODAY });
+    const buffOrder = await order({ telegramId: 1, productKey: 'buff-1b', amountNgn: 500, status: 'delivered', inviteCode: 'ABC123', createdAt: TODAY, paidAt: TODAY, deliveredAt: TODAY });
     await order({ telegramId: 2, productKey: 'buff-2b', amountNgn: 900, status: 'needs_attention', inviteCode: 'DEF456', createdAt: RECENT, paidAt: RECENT });
     await order({ telegramId: 3, productKey: 'buff-3b', amountNgn: 1200, status: 'awaiting_payment', inviteCode: 'GHI789', createdAt: TODAY });
+    const linkOrder = await order({ telegramId: 4, productKey: 'gemini-18m', amountNgn: 3500, status: 'delivered', createdAt: TODAY, paidAt: TODAY, deliveredAt: TODAY });
+    await testDb.db.insert(orderItems).values([
+      { orderId: buffOrder, idx: 0, idempotencyKey: 'buff-item', status: 'completed', deliveredAt: TODAY, activatedAt: TODAY },
+      { orderId: linkOrder, idx: 0, idempotencyKey: 'link-item', status: 'completed', deliveredAt: TODAY, activatedAt: TODAY },
+    ]);
     await testDb.db.insert(orderDrafts).values([
       { telegramId: 3, productKey: 'buff-1b', inviteCode: null },
       { telegramId: 4, productKey: 'buff-3b', inviteCode: 'JKL012' },
@@ -63,12 +69,12 @@ describe('salesStats analytics', () => {
     const s = await salesStats(testDb.db, NOW);
     expect(s.users).toEqual({ totalOpened: 4, newToday: 1, new7d: 2, activeToday: 2, active7d: 3 });
     expect(s.funnelTotal).toEqual({
-      opened: 4, ordersCreated: 3, withInviteCode: 3, awaitingPayment: 1,
-      paid: 2, paidBuyers: 2, delivered: 1, failed: 1,
+      opened: 4, ordersCreated: 4, withInviteCode: 3, awaitingPayment: 1,
+      paid: 3, paidBuyers: 3, delivered: 2, failed: 1,
     });
     expect(s.funnelToday).toEqual({
-      opened: 1, ordersCreated: 2, withInviteCode: 2, awaitingPayment: 1,
-      paid: 1, paidBuyers: 1, delivered: 1, failed: 0,
+      opened: 1, ordersCreated: 3, withInviteCode: 2, awaitingPayment: 1,
+      paid: 2, paidBuyers: 2, delivered: 2, failed: 0,
     });
     expect(s.drafts).toEqual({ total: 2, withInviteCode: 1, withoutInviteCode: 1 });
     expect(s.buff).toEqual([
@@ -79,8 +85,13 @@ describe('salesStats analytics', () => {
 
     const blocks = statsBlocks(s, { qualified: 0, rewardsGranted: 0, rewardLinks: 0 });
     expect(blocks.map((b) => b.title)).toContain('users');
-    expect(blocks.find((b) => b.title === 'funnel all time')?.lines).toContain('conversion opened to paid: 50.0%');
-    expect(blocks.find((b) => b.title === 'funnel all time')?.lines).toContain('conversion order to paid: 66.7%');
+    expect(blocks.find((b) => b.title === 'funnel all time')?.lines).toContain('conversion opened to paid: 75.0%');
+    expect(blocks.find((b) => b.title === 'funnel all time')?.lines).toContain('conversion order to paid: 75.0%');
     expect(blocks.find((b) => b.title === 'buff sales')?.lines[0]).toContain('buff 1B: 1 paid order');
+    expect(s.activation).toEqual({ delivered: 1, activated: 1, activatedToday: 1 });
+    expect(s.buffConfirmation.delivered).toBe(1);
+    expect(blocks.find((b) => b.title === 'link activations')?.lines[0]).toBe('1 of 1 delivered links (100%)');
+    expect(blocks.find((b) => b.title === 'sales')?.lines[0]).toContain('unit');
+    expect(blocks.find((b) => b.title === 'sales')?.lines[0]).not.toContain('link');
   });
 });

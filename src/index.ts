@@ -32,6 +32,7 @@ import { UnicodesSupplier } from './suppliers/unicodes.js';
 import { getSetting, isPaused, setOperatorPause, setSetting } from './services/settings.js';
 import { createLogger, type Logger } from './util/logger.js';
 import { catalogueFromConfig } from './catalogue.js';
+import { syncBotProfile } from './bot/commands.js';
 import { withTimeout } from './util/time.js';
 
 /** settings key set by the live shop (production with a live Bachs key) on its database. */
@@ -161,10 +162,11 @@ async function main(): Promise<void> {
     referral,
     catalogue,
   });
+  const unicodes = new UnicodesSupplier(config.UNICODES_API_KEY);
   const fulfilment = createFulfilment({
     db,
     reseller,
-    unicodes: new UnicodesSupplier(config.UNICODES_API_KEY),
+    unicodes,
     productId: config.RESELLER_PRODUCT_ID,
     port,
     facts,
@@ -236,6 +238,8 @@ async function main(): Promise<void> {
         adminIds: config.ADMIN_TELEGRAM_IDS,
         reseller,
         productId: config.RESELLER_PRODUCT_ID,
+        unicodes,
+        catalogue,
         flows,
         notify,
         proof,
@@ -244,6 +248,15 @@ async function main(): Promise<void> {
   try {
     await withTimeout(bot.init(), 15_000, 'telegram getMe');
     logger.info({ bot: bot.botInfo.username }, 'telegram bot ready');
+    try {
+      const profile = await withTimeout(syncBotProfile(bot.api, config.ADMIN_TELEGRAM_IDS), 15_000, 'telegram bot profile');
+      logger.info(
+        { descriptionSet: profile.description.length > 0, shortDescription: profile.shortDescription, commands: profile.commands },
+        'telegram bot profile synced',
+      );
+    } catch (err) {
+      logger.warn({ err: (err as Error).message }, 'telegram bot profile sync failed');
+    }
   } catch (err) {
     logger.error({ err: (err as Error).message }, 'telegram bot could not start; check TELEGRAM_BOT_TOKEN');
   }
@@ -276,6 +289,8 @@ async function main(): Promise<void> {
     payments,
     reseller,
     productId: config.RESELLER_PRODUCT_ID,
+    unicodes,
+    catalogue,
     lowBalanceLinks: config.LOW_BALANCE_ORDERS,
     sendNudges: () => sendPaymentNudges({ db, port, facts, logger }),
     sendReminders: () => sendActivationReminders({ db, port, logger, delayMinutes: config.REMINDER_DELAY_MINUTES }),

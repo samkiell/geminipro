@@ -1,6 +1,7 @@
 import type { Config } from './config.js';
 
 export type ProductKey = 'buff-1b' | 'buff-2b' | 'buff-3b' | 'muse-1b' | 'muse-2b' | 'muse-30b' | 'gemini-18m';
+export type ProductKind = 'buff-invite' | 'ready-account';
 export interface CatalogueProduct {
   key: ProductKey;
   category: 'muse' | 'gemini';
@@ -11,7 +12,7 @@ export interface CatalogueProduct {
   supplierProductId: number | undefined;
   enabled: boolean;
   deliveryNote: string;
-  kind: 'buff-invite' | 'ready-account';
+  kind: ProductKind;
   buffB?: number;
 }
 
@@ -58,4 +59,75 @@ export function productKeyFromText(text: string): ProductKey | undefined {
   if (/\b1\s*b\b|1 billion/.test(t)) return 'buff-1b';
   if (/buff/.test(t)) return 'buff-1b';
   return undefined;
+}
+
+
+/**
+ * How a product behaves everywhere (admin, stats, history, delivery), keyed by kind so new
+ * products only need a catalogue entry with the right kind. buff-invite: tokens topped up to
+ * the buyer's own account via invite code, confirmed as "token reflected", never a link.
+ * ready-account: a delivered link/account the buyer activates, replaceable by admin.
+ */
+export interface ProductBehaviour {
+  kind: ProductKind;
+  deliveryMode: 'invite-topup' | 'link';
+  unitSingular: string;
+  unitPlural: string;
+  confirmationLabel: 'token reflected' | 'activated';
+  supportsReplacement: boolean;
+  supportsDeliveryLinks: boolean;
+  supportsActivation: boolean;
+}
+
+const BEHAVIOURS: Record<ProductKind, ProductBehaviour> = {
+  'buff-invite': {
+    kind: 'buff-invite', deliveryMode: 'invite-topup', unitSingular: 'buff', unitPlural: 'buffs',
+    confirmationLabel: 'token reflected', supportsReplacement: false,
+    supportsDeliveryLinks: false, supportsActivation: false,
+  },
+  'ready-account': {
+    kind: 'ready-account', deliveryMode: 'link', unitSingular: 'link', unitPlural: 'links',
+    confirmationLabel: 'activated', supportsReplacement: true,
+    supportsDeliveryLinks: true, supportsActivation: true,
+  },
+};
+
+const KNOWN_KINDS: Record<string, ProductKind> = {
+  'buff-1b': 'buff-invite', 'buff-2b': 'buff-invite', 'buff-3b': 'buff-invite',
+  'muse-1b': 'ready-account', 'muse-2b': 'ready-account', 'muse-30b': 'ready-account',
+  'gemini-18m': 'ready-account',
+};
+const KNOWN_SHORT_LABELS: Record<string, string> = {
+  'buff-1b': 'buff 1B', 'buff-2b': 'buff 2B', 'buff-3b': 'buff 3B',
+  'muse-1b': 'ready 1B', 'muse-2b': 'ready 2B', 'muse-30b': 'ready 30-31B',
+  'gemini-18m': 'Gemini Pro',
+};
+
+/** Kind for a stored product key. Future buff sizes (buff-5b) work without code changes. */
+export function productKindForKey(key: string | null | undefined): ProductKind {
+  if (key && KNOWN_KINDS[key]) return KNOWN_KINDS[key];
+  if (key && /^buff-\d+b$/.test(key)) return 'buff-invite';
+  return 'ready-account';
+}
+export function productBehaviourForKey(key: string | null | undefined): ProductBehaviour {
+  return BEHAVIOURS[productKindForKey(key)];
+}
+export function productBehaviour(product: Pick<CatalogueProduct, 'kind'>): ProductBehaviour {
+  return BEHAVIOURS[product.kind];
+}
+export const isBuffInviteKey = (key: string | null | undefined): boolean => productKindForKey(key) === 'buff-invite';
+export const isLinkDeliveryKey = (key: string | null | undefined): boolean => productBehaviourForKey(key).supportsDeliveryLinks;
+export function buffBForKey(key: string | null | undefined): number {
+  const n = Number(key?.match(/^buff-(\d+)b$/)?.[1]);
+  return Number.isFinite(n) && n > 0 ? n : 1;
+}
+export function productShortLabelForKey(key: string | null | undefined, fallback?: string): string {
+  if (key && KNOWN_SHORT_LABELS[key]) return KNOWN_SHORT_LABELS[key];
+  if (isBuffInviteKey(key)) return `buff ${buffBForKey(key)}B`;
+  return fallback ?? key ?? 'bundle';
+}
+/** Invite codes are shown to admin masked: first 2 + last 1, e.g. AB***3. */
+export function maskInviteCode(code: string | null | undefined): string | undefined {
+  if (!code) return undefined;
+  return code.length <= 3 ? '***' : `${code.slice(0, 2)}***${code.slice(-1)}`;
 }

@@ -1,6 +1,6 @@
 import { HELP_HUB_TEXT, HELP_TOPICS, INVITE_CODE_HELP_TEXT, helpPage, type HelpContext, type HelpPage } from '../content/help.js';
 import type { Order } from '../db/schema.js';
-import type { CatalogueProduct } from '../catalogue.js';
+import { buffBForKey, isBuffInviteKey, productBehaviourForKey, productShortLabelForKey, type CatalogueProduct } from '../catalogue.js';
 import { escapeHtml, packBlocks, type Button, type Keyboard, type OutMessage } from './telegram.js';
 
 // Pure renderers: data in, message out. Every buyer facing text in the bot's own voice lives here
@@ -91,11 +91,11 @@ export function startMessage(
 ): OutMessage {
   const greeting = returning && firstName
     ? `welcome back ${firstName.toLowerCase()} 👋`
-    : 'hey 👋 welcome to samkiel subs. Muse tokens, delivered right here after payment.';
+    : 'hey 👋 welcome to samkiel subs. Muse buff tokens go straight to your own Muse account.';
   return {
     text: [
       greeting,
-      'buff to your own account: 1B ₦500 · 2B ₦900 · 3B ₦1,200.',
+      'choose a buff, send your 6-character Muse invite code, pay, then check your balance. 1B ₦500 · 2B ₦900 · 3B ₦1,200. no account yet? tap below for the setup guide.',
     ].join('\n'),
     keyboard: [
       [{ text: 'choose Muse bundle', data: cb.catalogue }],
@@ -217,7 +217,7 @@ export function summaryCard({ order, maxQuantity, facts }: SummaryInput): OutMes
     text: [
       `${order.productLabel ?? 'Muse tokens'}`,
       `${naira(order.unitPriceNgn)} each`,
-      order.productKey?.startsWith('buff-') || order.productLabel?.toLowerCase().includes('buff') ? 'tokens land on your own Muse account. check your balance when done. no warranty, no refund.' : 'use VPN US/Canada. do not change account info or password. no warranty, no refund.',
+      isBuffInviteKey(order.productKey) || order.productLabel?.toLowerCase().includes('buff') ? 'tokens land on your own Muse account. check your balance when done. no warranty, no refund.' : 'use VPN US/Canada. do not change account info or password. no warranty, no refund.',
     ].join('\n'),
     keyboard,
   };
@@ -349,8 +349,8 @@ export function linksMessages(input: {
   productKey?: string;
 }): LinksMessage[] {
   const { orderNo, quantity, links, mode, remaining, facts, isReward, productLabel, productKey } = input;
-  if (productKey?.startsWith('buff-')) {
-    const amount = productKey.match(/^buff-(\d+)b$/)?.[1] ?? '1';
+  if (isBuffInviteKey(productKey)) {
+    const amount = buffBForKey(productKey);
     const pending = links.find((l) => !l.activatedAt && l.itemId);
     return [{
       text: `🎉 buff ${amount}B delivered\ntokens added to your own Muse account.\ncheck your Muse balance.`,
@@ -455,12 +455,12 @@ export function delayedMessage(order: Pick<Order, 'orderNo' | 'quantity'>, facts
 // ---------------------------------------------------------------- history and order card
 
 export type HistoryOrder = Pick<Order, 'id' | 'orderNo' | 'quantity' | 'status' | 'createdAt' | 'paidAt'> &
-  Partial<Pick<Order, 'activatedConfirmedAt' | 'source' | 'productKey'>>;
+  Partial<Pick<Order, 'activatedConfirmedAt' | 'source' | 'productKey' | 'productLabel'>>;
 
 export function statusLabel(order: Pick<Order, 'status' | 'paidAt'> & Partial<Pick<Order, 'activatedConfirmedAt' | 'productKey'>>): string {
   switch (order.status) {
     case 'delivered':
-      return order.activatedConfirmedAt && !order.productKey?.startsWith('buff-') ? 'activated ✅' : 'delivered ✅';
+      return order.activatedConfirmedAt && productBehaviourForKey(order.productKey).supportsActivation ? 'activated ✅' : order.activatedConfirmedAt ? 'token reflected ✅' : 'delivered ✅';
     case 'created':
     case 'awaiting_payment':
       return 'waiting for payment ⏳';
@@ -489,7 +489,7 @@ export function historyList({ orders, page, hasNext }: { orders: HistoryOrder[];
   }
   const keyboard: Keyboard = orders.map((o) => [
     {
-      text: `${o.orderNo} · ${isFree(o) ? 'free bundle 🎁' : `${o.quantity} ${plural(o.quantity, 'bundle', 'bundles')}`} · ${watDate(o.createdAt)} · ${statusLabel(o)}`,
+      text: `${o.orderNo} · ${isFree(o) ? 'free bundle 🎁' : o.productKey || o.productLabel ? productShortLabelForKey(o.productKey, o.productLabel) : `${o.quantity} ${plural(o.quantity, 'bundle', 'bundles')}`} · ${watDate(o.createdAt)} · ${statusLabel(o)}`,
       data: cb.order(o.id, page),
     },
   ]);
@@ -527,7 +527,7 @@ export function orderCard({
       '',
       `${order.quantity} ${plural(order.quantity, 'bundle', 'bundles')} · ${amountLine(order, facts)}`,
       `ordered ${watDateTime(order.createdAt)}`,
-      ...(activatedLinks > 0 && !order.productKey?.startsWith('buff-') ? [`activated: ${activatedLinks} ${plural(activatedLinks, 'bundle', 'bundles')} ✅ (closed)`] : []),
+      ...(activatedLinks > 0 && productBehaviourForKey(order.productKey).supportsActivation ? [`activated: ${activatedLinks} ${plural(activatedLinks, 'bundle', 'bundles')} ✅ (closed)`] : []),
     ].join('\n'),
     keyboard,
   };
