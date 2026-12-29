@@ -36,9 +36,35 @@ describe('clients guard unconfigured', () => {
       url.endsWith('/balance') ? { ok: true, balanceIdr: 8500 }
         : { ok: true, products: [{ productId: 'muse-token-1b', priceIdr: 850 }] },
     ), { status: 200 }));
-    const r = await new UnicodesSupplier('secret-key', 'https://x', f as unknown as typeof fetch).buffBalance();
-    expect(r).toEqual({ balanceIdr: 8500, buffPriceIdr: 850, priceLive: true, buffsLeft: 10 });
+    const rate = vi.fn(async (_url: string) => new Response(JSON.stringify(
+      { amount: 1, base: 'USD', date: '2026-12-28', rates: { IDR: 17000 } },
+    ), { status: 200 }));
+    const r = await new UnicodesSupplier('secret-key', 'https://x', f as unknown as typeof fetch, rate as unknown as typeof fetch).buffBalance();
+    expect(r).toEqual({
+      balanceIdr: 8500, buffPriceIdr: 850, priceLive: true, buffsLeft: 10,
+      balanceUsdt: 0.5, idrPerUsdt: 17000, usdtRateSource: 'frankfurter-live', usdtRateDate: '2026-12-28',
+    });
     expect(f.mock.calls.map((c) => c[0])).toEqual(['https://x/balance', 'https://x/products']);
+    expect(rate.mock.calls[0]?.[0]).toContain('api.frankfurter.dev/v1/latest?base=USD&symbols=IDR');
+  });
+  it('unicodes balance uses API USDT field when present, no rate fetch', async () => {
+    const f = vi.fn(async (url: string) => new Response(JSON.stringify(
+      url.endsWith('/balance') ? { ok: true, balanceIdr: 17000, balanceUsdt: 1 }
+        : { ok: true, products: [{ productId: 'muse-token-1b', priceIdr: 850 }] },
+    ), { status: 200 }));
+    const rate = vi.fn(async () => { throw new Error('should not run'); });
+    const r = await new UnicodesSupplier('k', 'https://x', f as unknown as typeof fetch, rate as unknown as typeof fetch).buffBalance();
+    expect(r).toMatchObject({ balanceUsdt: 1, idrPerUsdt: 17000, usdtRateSource: 'unicodes-api', buffsLeft: 20 });
+    expect(rate).not.toHaveBeenCalled();
+  });
+  it('unicodes USDT conversion falls back to labelled approx rate', async () => {
+    const f = vi.fn(async (url: string) => new Response(JSON.stringify(
+      url.endsWith('/balance') ? { ok: true, balanceIdr: 18448 }
+        : { ok: true, products: [{ productId: 'muse-token-1b', priceIdr: 850 }] },
+    ), { status: 200 }));
+    const rate = vi.fn(async () => { throw new Error('offline'); });
+    const r = await new UnicodesSupplier('k', 'https://x', f as unknown as typeof fetch, rate as unknown as typeof fetch).buffBalance();
+    expect(r).toMatchObject({ balanceUsdt: 1, idrPerUsdt: 18448, usdtRateSource: 'approx-fallback', usdtRateDate: '2026-12-28' });
   });
   it('unicodes sends target invite code, docs shape', async () => {
     const f = vi.fn(async (_url: string, _init?: RequestInit) => new Response(JSON.stringify({ id: 'o1', status: 'PROCESSING' }), { status: 200 }));

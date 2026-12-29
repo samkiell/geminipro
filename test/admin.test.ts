@@ -44,7 +44,7 @@ afterEach(async () => {
   await mock.close();
 });
 
-function makeBot(opts: { unicodes?: { configured: () => boolean; buffBalance: () => Promise<{ balanceIdr: number; buffPriceIdr: number; priceLive: boolean; buffsLeft: number }> }; catalogue?: typeof DEFAULT_CATALOGUE } = {}): Bot {
+function makeBot(opts: { unicodes?: { configured: () => boolean; buffBalance: () => Promise<{ balanceIdr: number; buffPriceIdr: number; priceLive: boolean; buffsLeft: number; balanceUsdt: number; idrPerUsdt: number; usdtRateSource: 'frankfurter-live'; usdtRateDate: string }> }; catalogue?: typeof DEFAULT_CATALOGUE } = {}): Bot {
   const reseller = new ResellerClient({ baseUrl: mock.url, apiKey: 'k', productId: 1, maxQtyPerOrder: 10, timeoutMs: 2_000, backoffMs: 1 });
   const flows = createFlows({
     db: testDb.db,
@@ -307,11 +307,12 @@ describe('admin commands', () => {
       catalogue: DEFAULT_CATALOGUE,
       unicodes: {
         configured: () => true,
-        buffBalance: async () => ({ balanceIdr: 8500, buffPriceIdr: 850, priceLive: true, buffsLeft: 10 }),
+        buffBalance: async () => ({ balanceIdr: 8500, buffPriceIdr: 850, priceLive: true, buffsLeft: 10, balanceUsdt: 0.5, idrPerUsdt: 17000, usdtRateSource: 'frankfurter-live' as const, usdtRateDate: '2026-12-28' }),
       },
     });
     await bot.handleUpdate(command('/balance', ADMIN));
     expect(lastTextTo(ADMIN)).toContain('unicodes balance: Rp8,500 (IDR)');
+    expect(lastTextTo(ADMIN)).toContain('approx USDT: ~0.5000 USDT (rate Rp17,000/USDT, Frankfurter ECB USD/IDR 2026-12-28, USDT≈USD)');
     expect(lastTextTo(ADMIN)).toContain('buffs left: about 10B');
     expect(lastTextTo(ADMIN)).not.toContain('link reseller');
     expect(lastTextTo(ADMIN)).not.toContain('Product was not found');

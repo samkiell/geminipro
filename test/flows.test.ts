@@ -112,6 +112,38 @@ describe('buying and draft cart', () => {
     expect(tg.get(draftMsgId)?.text).toContain('send your 6-character invite code');
     const draft = await testDb.db.select().from(orderDrafts).where(eq(orderDrafts.telegramId, BUYER));
     expect(draft[0]).toMatchObject({ productKey: 'buff-2b', messageId: draftMsgId });
+    // Back before code: guide button is there again.
+    expect(tg.buttons(draftMsgId).map((b) => b.text)).toContain('where do i get the code?');
+  });
+
+  it('after invite code saved, summary has no where-do-i-get-code button', async () => {
+    const f = flows();
+    await f.startBuy(BUYER, 'buff-3b');
+    const summaryMsgId = await saveInvite(f);
+    expect(tg.get(summaryMsgId)?.text).toContain('invite code ABC123 saved ✅');
+    expect(tg.buttons(summaryMsgId).map((b) => b.text)).toEqual([
+      'buff 1B · ₦500', 'buff 2B · ₦900', '✅ buff 3B · ₦1,200', 'continue to pay · ₦1,200', 'cancel',
+    ]);
+    // Stale guide tap after saving does nothing.
+    expect(await f.showInviteCodeHelp(BUYER, summaryMsgId)).toBe(false);
+    expect(tg.get(summaryMsgId)?.text).toContain('invite code ABC123 saved ✅');
+  });
+
+  it('invalid code prompt carries guide button; guide/back preserves draft', async () => {
+    const f = flows();
+    await f.startBuy(BUYER, 'buff-2b');
+    expect(await f.handleInviteCode(BUYER, 'hugh')).toBe(true);
+    const prompt = tg.sent.at(-1);
+    expect(prompt?.text).toContain('send your 6-character Muse invite code');
+    expect(tg.buttons(prompt?.id)).toEqual([{ text: 'where do i get the code?', data: 'ch' }]);
+    expect(await f.showInviteCodeHelp(BUYER, prompt?.id ?? 0)).toBe(true);
+    expect(tg.get(prompt?.id ?? 0)?.text).toContain('invite/referral section');
+    expect(await f.backToDraft(BUYER, prompt?.id ?? 0)).toBe(true);
+    expect(tg.get(prompt?.id ?? 0)?.text).toContain('buff 2B · ₦900');
+    expect(tg.get(prompt?.id ?? 0)?.text).toContain('send your 6-character invite code');
+    expect(tg.buttons(prompt?.id).map((b) => b.text)).toContain('where do i get the code?');
+    const draft = await testDb.db.select().from(orderDrafts).where(eq(orderDrafts.telegramId, BUYER));
+    expect(draft[0]).toMatchObject({ productKey: 'buff-2b', messageId: prompt?.id, inviteCode: null });
   });
 
   it('tapping + five times edits the same message and consumes zero order numbers until continue', async () => {

@@ -146,7 +146,8 @@ export function draftCard({ totalNgn, product, products: allProducts = [], invit
   const products = allProducts.filter((p) => p.enabled && p.kind === 'buff-invite');
   const keyboard: Keyboard = [
     ...products.map((p) => [{ text: `${p.key === product?.key ? '✅ ' : ''}${p.shortLabel} · ${naira(p.priceNgn)}`, data: cb.draftQty(p.key) }]),
-    [{ text: 'where do i get the code?', data: cb.inviteCodeHelp }],
+    // Only while asking for the code. Once saved, summary is buff options, pay, cancel.
+    ...(inviteCode ? [] : [[{ text: 'where do i get the code?', data: cb.inviteCodeHelp }]]),
     [{ text: `${inviteCode ? 'continue to pay' : 'continue'} · ${naira(totalNgn)}`, data: cb.continuePay() }],
     [{ text: 'cancel', data: cb.cancelDraft }],
   ];
@@ -618,6 +619,14 @@ export function activationHelpReply(order: Pick<Order, 'orderNo'>, facts: UiFact
 
 export const STALE_BUTTON = 'this button has expired';
 
+
+/** Send-code prompt (invalid code / continue too early), with guide button. */
+export function inviteCodePrompt(text: string): OutMessage {
+  return {
+    text,
+    keyboard: [[{ text: 'where do i get the code?', data: cb.inviteCodeHelp }]],
+  };
+}
 
 export function inviteCodeHelpCard(): OutMessage {
   return {

@@ -167,7 +167,7 @@ export function createReconciler(deps: ReconcilerDeps) {
     if (wantBuff && deps.unicodes?.configured()) {
       try {
         const b = await deps.unicodes.buffBalance();
-        reseller.push(`unicodes balance: Rp${b.balanceIdr.toLocaleString('en-US')}`, `buffs left: about ${b.buffsLeft}B at Rp${b.buffPriceIdr}/1B`);
+        reseller.push(`unicodes balance: Rp${b.balanceIdr.toLocaleString('en-US')} (~${b.balanceUsdt < 1 ? b.balanceUsdt.toFixed(4) : b.balanceUsdt.toFixed(2)} USDT approx)`, `buffs left: about ${b.buffsLeft}B at Rp${b.buffPriceIdr}/1B`);
       } catch { reseller.push('unicodes: unreachable'); }
     }
     if (wantLink) {

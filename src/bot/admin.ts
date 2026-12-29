@@ -108,8 +108,16 @@ export function registerAdmin(bot: Bot, deps: AdminDeps): void {
       } else {
         try {
           const b = await deps.unicodes.buffBalance();
+          const usdt = b.balanceUsdt < 1 ? b.balanceUsdt.toFixed(4) : b.balanceUsdt.toFixed(2);
+          const rate = b.idrPerUsdt ? `Rp${Math.round(b.idrPerUsdt).toLocaleString('en-US')}/USDT` : 'rate n/a';
+          const rateNote = b.usdtRateSource === 'unicodes-api'
+            ? 'from Unicodes API'
+            : b.usdtRateSource === 'frankfurter-live'
+              ? `rate ${rate}, Frankfurter ECB USD/IDR${b.usdtRateDate ? ` ${b.usdtRateDate}` : ''}, USDT≈USD`
+              : `approx rate ${rate}, ECB ${b.usdtRateDate ?? '28 Dec 2026'}, live rate unavailable, USDT≈USD`;
           lines.push(
             `unicodes balance: Rp${b.balanceIdr.toLocaleString('en-US')} (IDR)`,
+            `approx USDT: ~${usdt} USDT (${rateNote})`,
             `buff price: Rp${b.buffPriceIdr.toLocaleString('en-US')} per 1B${b.priceLive ? '' : ' (documented price, live price unavailable)'}`,
             `buffs left: about ${b.buffsLeft}B`,
           );

@@ -70,7 +70,8 @@ describe('buff catalogue and product cards', () => {
     expect(before.keyboard?.flat().map((b) => b.text)).toEqual(['✅ buff 1B · ₦500', 'buff 2B · ₦900', 'buff 3B · ₦1,200', 'where do i get the code?', 'continue · ₦500', 'cancel']);
     const after = draftCard({ quantity: 1, product, products: DEFAULT_CATALOGUE, unitPriceNgn: 500, totalNgn: 500, maxQuantity: 1, inviteCode: 'ABC123', facts });
     expect(after.text).toContain('invite code ABC123 saved ✅');
-    expect(after.keyboard?.flat().map((b) => b.text)).toContain('continue to pay · ₦500');
+    // After code saved: buff options, continue to pay, cancel only. No code guide button.
+    expect(after.keyboard?.flat().map((b) => b.text)).toEqual(['✅ buff 1B · ₦500', 'buff 2B · ₦900', 'buff 3B · ₦1,200', 'continue to pay · ₦500', 'cancel']);
     expect(after.text).not.toMatch(/ready|fee|offer ending/i);
   });
 });

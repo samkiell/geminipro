@@ -49,6 +49,7 @@ import {
   helpView,
   historyList,
   inviteCodeHelpCard,
+  inviteCodePrompt,
   inviteView,
   linkLabel,
   linksMessages,
@@ -428,7 +429,7 @@ export function createFlows(deps: FlowDeps) {
     const code = parseInviteCode(text);
     if (!code) {
       if (!/^[A-Za-z0-9]{4,8}$/.test(text.trim())) return false;
-      await port.send(telegramId, { text: 'send your 6-character Muse invite code, e.g. ABC123. find it in Muse app invite/referral.' });
+      await port.send(telegramId, inviteCodePrompt('send your 6-character Muse invite code, e.g. ABC123. find it in Muse app invite/referral.'));
       return true;
     }
     const product = selected(draft.productKey);
@@ -440,10 +441,18 @@ export function createFlows(deps: FlowDeps) {
   }
 
 
-  /** Guide from the draft card, edited in place so the selected buff draft is untouched. */
+  /**
+   * Guide from the send-code card/prompt, edited in place. Only before a code is saved:
+   * after saving there is no button, and a stale tap must not reopen the guide.
+   * Prompt messages are separate from the draft card, so adopt the tapped message as
+   * the draft card; back then restores the draft there, selected buff preserved.
+   */
   async function showInviteCodeHelp(telegramId: number, messageId: number): Promise<boolean> {
     const draft = await getOrderDraft(db, telegramId);
-    if (!draft || draft.messageId !== messageId) return false;
+    if (!draft || draft.inviteCode || !isBuffInviteKey(draft.productKey)) return false;
+    if (draft.messageId !== messageId) {
+      await saveOrderDraft(db, { telegramId, quantity: draft.quantity, messageId, productKey: draft.productKey, inviteCode: null });
+    }
     await port.edit(telegramId, messageId, inviteCodeHelpCard());
     return true;
   }
@@ -509,7 +518,7 @@ export function createFlows(deps: FlowDeps) {
 
     const product = selected(draft.productKey);
     if (product.kind === 'buff-invite' && !draft.inviteCode) {
-      await port.send(telegramId, { text: 'send your 6-character Muse invite code first, e.g. ABC123. tokens go to that account. then tap continue again.' });
+      await port.send(telegramId, inviteCodePrompt('send your 6-character Muse invite code first, e.g. ABC123. tokens go to that account. then tap continue again.'));
       return { ok: false, reason: 'stale' };
     }
     const maxQuantity = await availableFor(undefined, product);

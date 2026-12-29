@@ -5,7 +5,12 @@ import { SupplierError, type Supplier, type SupplierOrderInput, type SupplierOrd
 // No idempotency key documented: persist orderId, never re-POST an unknown outcome.
 export class UnicodesSupplier implements Supplier {
   id = 'unicodes' as const; kinds = ['buff-invite' as const];
-  constructor(private apiKey: string | undefined, private base = 'https://unicodes.my.id/api/v1/reseller', private fetchFn: typeof fetch = fetch) {}
+  constructor(
+    private apiKey: string | undefined,
+    private base = 'https://unicodes.my.id/api/v1/reseller',
+    private fetchFn: typeof fetch = fetch,
+    private rateFetchFn: typeof fetch = fetch,
+  ) {}
   configured() { return Boolean(this.apiKey); }
   private async req(path: string, init?: RequestInit) {
     if (!this.apiKey) throw new SupplierError('not_configured', 'Unicodes API key missing');
@@ -20,18 +25,48 @@ export class UnicodesSupplier implements Supplier {
     const b = await this.req('/balance');
     const balanceIdr = numberField(b, ['balanceIdr', 'balance_idr', 'balance', 'amountIdr']);
     if (balanceIdr === undefined) throw new SupplierError('bad_balance_response', 'Unicodes balance response had no balanceIdr');
-    return { balanceIdr };
+    const balanceUsdtApi = numberField(b, ['balanceUsdt', 'balance_usdt', 'usdtBalance', 'balanceUsd', 'balance_usd', 'usdBalance']);
+    return balanceUsdtApi === undefined ? { balanceIdr } : { balanceIdr, balanceUsdtApi };
   }
   /** Balance plus live buff price from /products (fallback documented Rp850/1B) and buffs left. */
   async buffBalance(productId = 'muse-token-1b'): Promise<UnicodesBuffBalance> {
-    const { balanceIdr } = await this.balance();
+    const { balanceIdr, balanceUsdtApi } = await this.balance();
     let buffPriceIdr = DEFAULT_BUFF_PRICE_IDR;
     let priceLive = false;
     try {
       const found = findProductPriceIdr(await this.products(), productId);
       if (found !== undefined && found > 0) { buffPriceIdr = found; priceLive = true; }
     } catch { /* balance still useful with documented price */ }
-    return { balanceIdr, buffPriceIdr, priceLive, buffsLeft: Math.floor(balanceIdr / buffPriceIdr) };
+    const usdt = balanceUsdtApi !== undefined && balanceUsdtApi >= 0
+      ? { balanceUsdt: balanceUsdtApi, idrPerUsdt: balanceUsdtApi > 0 ? balanceIdr / balanceUsdtApi : undefined, usdtRateSource: 'unicodes-api' as const }
+      : await this.idrToUsdt(balanceIdr);
+    return { balanceIdr, buffPriceIdr, priceLive, buffsLeft: Math.floor(balanceIdr / buffPriceIdr), ...usdt };
+  }
+  /**
+   * Approx USDT equivalent: USDT treated as USD. Live ECB USD/IDR via Frankfurter
+   * (no key, reference rate, not a trade quote); labelled approx fallback if unreachable.
+   */
+  private async idrToUsdt(balanceIdr: number): Promise<Pick<UnicodesBuffBalance, 'balanceUsdt' | 'idrPerUsdt' | 'usdtRateSource' | 'usdtRateDate'>> {
+    try {
+      const r = await this.rateFetchFn('https://api.frankfurter.dev/v1/latest?base=USD&symbols=IDR', { signal: AbortSignal.timeout(5000) });
+      const body = await r.json().catch(() => ({})) as Record<string, unknown>;
+      const rates = asRecord(body.rates);
+      const idrPerUsdt = rates ? numberField(rates, ['IDR']) : undefined;
+      if (r.ok && idrPerUsdt !== undefined && idrPerUsdt > 0) {
+        return {
+          balanceUsdt: balanceIdr / idrPerUsdt,
+          idrPerUsdt,
+          usdtRateSource: 'frankfurter-live',
+          ...(typeof body.date === 'string' ? { usdtRateDate: body.date } : {}),
+        };
+      }
+    } catch { /* fall through to labelled approx */ }
+    return {
+      balanceUsdt: balanceIdr / APPROX_IDR_PER_USDT,
+      idrPerUsdt: APPROX_IDR_PER_USDT,
+      usdtRateSource: 'approx-fallback',
+      usdtRateDate: APPROX_IDR_PER_USDT_DATE,
+    };
   }
   async createOrder(i: SupplierOrderInput): Promise<SupplierOrderResult> {
     if (!i.inviteCode || !/^[A-Za-z0-9]{6}$/.test(i.inviteCode)) throw new SupplierError('invite_required', 'Muse invite code required, exactly 6 characters');
@@ -54,11 +89,23 @@ function map(b: Record<string, unknown>): SupplierOrderResult {
 
 
 export const DEFAULT_BUFF_PRICE_IDR = 850;
-export interface UnicodesBalance { balanceIdr: number }
+/** Approx fallback only: ECB USD/IDR 18,448 on 28 Dec 2026 via Frankfurter. USDT treated as USD. */
+export const APPROX_IDR_PER_USDT = 18_448;
+export const APPROX_IDR_PER_USDT_DATE = '2026-12-28';
+export interface UnicodesBalance {
+  balanceIdr: number;
+  /** Only if Unicodes API itself returns a USD/USDT balance field. */
+  balanceUsdtApi?: number;
+}
 export interface UnicodesBuffBalance extends UnicodesBalance {
   buffPriceIdr: number;
   priceLive: boolean;
   buffsLeft: number;
+  /** Approx USDT equivalent of balanceIdr (or exact API field when source is unicodes-api). */
+  balanceUsdt: number;
+  idrPerUsdt?: number;
+  usdtRateSource: 'unicodes-api' | 'frankfurter-live' | 'approx-fallback';
+  usdtRateDate?: string;
 }
 
 function asRecord(v: unknown): Record<string, unknown> | undefined {
