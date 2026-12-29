@@ -1,0 +1,2 @@
+export const metadata={title:'shop',description:'Muse buff tokens Nigeria'};
+import{products,money}from'@/lib/products';export default function P(){return<><h1>shop</h1><div className='grid'>{products.map(p=><article className='card' key={p.slug}><h2>{p.name}</h2><p className='muted'>{p.note}</p><p className='price'>{p.available?money(p.price):'soon'}</p><a className='btn' href={'/product/'+p.slug}>{p.available?'view':'notify me'}</a></article>)}</div></>}

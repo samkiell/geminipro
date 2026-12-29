@@ -1,0 +1,1 @@
+import{cookies}from'next/headers';import{readSession}from'@/lib/server';export async function GET(){return Response.json({user:readSession((await cookies()).get('session')?.value),subs:0,orders:[]})}

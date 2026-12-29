@@ -1,0 +1,2 @@
+export const metadata={title:'faq',description:'samkiel subs FAQ'};
+export default function P(){const q=[['what is buff?','extra Muse tokens added to your own account.'],['delivery?','funding then token reflected, check Muse balance.'],['wrong code?','contact support before delivery where possible. delivered buff cannot refund.'],['failed delivery?','refund or manual fulfil.']];return<><h1>faq</h1>{q.map(x=><details className='card' key={x[0]}><summary>{x[0]}</summary><p className='muted'>{x[1]}</p></details>)}</>}

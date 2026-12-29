@@ -1,0 +1,1 @@
+import{sendEmail}from'@/lib/server';export async function POST(req:Request){const f=await req.formData();const email=String(f.get('email')||'');const code=Math.floor(100000+Math.random()*900000);const r=await sendEmail(email,'samkiel subs code',`<p>your code ${code}</p>`);return Response.json({sent:!r.skipped,gate:r.skipped?'RESEND_API_KEY missing':undefined})}

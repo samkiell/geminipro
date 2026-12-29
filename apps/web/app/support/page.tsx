@@ -1,0 +1,2 @@
+export const metadata={title:'support',description:'Support'};
+export default function P(){return<><h1>support</h1><p className='muted'>Telegram bot fastest.</p><a className='btn' href='https://t.me/samkielsubsbot'>open bot</a></>}

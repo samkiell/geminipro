@@ -1,0 +1,2 @@
+export const metadata={title:'referrals',description:'Earn Subs referral credit'};
+export default function P(){return<><h1>earn Subs</h1><p className='muted'>1 Sub = ₦1. refer 3 buyers, earn equivalent. every delivered referred order earns one third. expires 60 days, any purchase extends all Subs. no buying Subs, no cash out.</p><a className='btn' href='/register'>create account</a></>}

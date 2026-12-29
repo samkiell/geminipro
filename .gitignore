@@ -6,3 +6,7 @@ coverage/
 !.env.example
 *.log
 .DS_Store
+
+apps/web/node_modules
+apps/web/.next
+apps/web/screenshots

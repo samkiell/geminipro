@@ -1,0 +1,2 @@
+export const metadata={title:'proof',description:'samkiel subs proof token reflected'};
+export default function P(){return<><h1>proof</h1><div className='card'><h2>token reflected</h2><p className='muted'>samkiel tested buff 1B live, token reflected. proof screenshots publish here after cropping private details in admin.</p></div></>}

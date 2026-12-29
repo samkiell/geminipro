@@ -1,0 +1,1 @@
+import{sign}from'@/lib/server';export async function POST(){const token=Buffer.from(JSON.stringify({exp:Date.now()+600000})).toString('base64url');return Response.json({url:`https://t.me/samkielsubsbot?start=connect_${token}.${sign(token)}`})}

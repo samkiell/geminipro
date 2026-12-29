@@ -1,0 +1,1 @@
+export async function GET(){return Response.json({ok:true,db:Boolean(process.env.DATABASE_URL),bachs:Boolean(process.env.BACHS_SECRET_KEY),resend:Boolean(process.env.RESEND_API_KEY)})}
