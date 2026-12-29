@@ -3,6 +3,7 @@ import type { Keyboard } from '../bot/telegram.js';
 import type { HelpPage } from '../content/help.js';
 import { OWNER_LINKS } from '../knowledge/owner.js';
 import type { Lang } from './buyer.js';
+import { conversationAnswer } from './conversation.js';
 
 // Scripted replies for when the model is rate limited, busy or down (docs/ARCHITECTURE.md 5.1
 // step 6). Not one canned line: it recognises what the buyer wants and acts on it the same way
@@ -94,6 +95,11 @@ export function scriptedTurn(userText: string, c: ScriptedContext): ScriptedActi
 
   const orderNo = /\bgp-?\s?(\d{3,7})\b/.exec(t);
   if (orderNo) return { kind: 'order', orderNo: `GP-${orderNo[1]}` };
+
+  // Known questions get a direct answer even with no model. This also stops "invite code"
+  // being mistaken for the shop referral program.
+  const direct = conversationAnswer(userText, { facts: c.facts });
+  if (direct) return { kind: 'reply', text: direct.text, keyboard: direct.keyboard };
 
   if (/\b(invite|refer|referral)\b/.test(t)) return { kind: 'invite' };
   if (/\b(cancel|stop (the |my )?order|don'?t want (it|again|am)|no longer want)\b/.test(t)) return { kind: 'cancel' };

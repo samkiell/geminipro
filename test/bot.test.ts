@@ -224,6 +224,21 @@ describe('commands', () => {
 });
 
 describe('chat: one model call at most, often none', () => {
+  it('answers the six digit code question directly, with draft context, then still captures the code', async () => {
+    const bot = makeBot();
+    await bot.handleUpdate(message('/buy 3b'));
+    await bot.handleUpdate(message('where will i see the six digit code'));
+    expect(modelCalls()).toBe(0);
+    expect(tg.sent.at(-1)?.text).toContain('invite/referral section');
+    expect(tg.sent.at(-1)?.text).toContain('buff 3B is selected');
+    expect(tg.sent.at(-1)?.text).not.toContain('how can i help? tap a topic below');
+    await bot.handleUpdate(message('where exactly?'));
+    expect(tg.sent.at(-1)?.text).toContain('invite/referral section');
+    await bot.handleUpdate(message('ABC123'));
+    expect(tg.sent.at(-1)?.text).toContain('invite code ABC123 saved');
+    expect(modelCalls()).toBe(0);
+  });
+
   it('free text costs one call, with typing shown first, and the turn is saved', async () => {
     decides({ intent: 'chat', reply: 'not much, just selling gemini pro links' });
     await makeBot().handleUpdate(message("what's up with you today"));
@@ -236,10 +251,10 @@ describe('chat: one model call at most, often none', () => {
     ]);
   });
 
-  it('acceptance: "i need 3, how much" costs exactly 1 call and shows the price for 3', async () => {
+  it('acceptance: "i need 3, how much" answers price directly and shows buff 3B', async () => {
     decides({ intent: 'price', quantity: 3, reply: 'here you go' });
     await makeBot().handleUpdate(message('i need 3, how much'));
-    expect(modelCalls()).toBe(1);
+    expect(modelCalls()).toBe(0);
     expect(tg.textsTo(BUYER).some((t) => t.includes('buff 3B ₦1,200'))).toBe(true);
   });
 

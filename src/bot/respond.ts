@@ -88,10 +88,17 @@ export function createResponder(deps: ResponderDeps) {
         // honest intro first; a plain "see proof" just the screenshots.
         await deps.proof.send(id, { intro: !isProofRequest(turn.userText) });
         return '[sent the proof screenshots]';
-      case 'help':
-        // UI intent: show only the help hub.
+      case 'help': {
+        // A specific question gets its direct answer first. Only an explicit menu/help
+        // request, or a model decision with no reply, opens the generic hub.
+        const explicitMenu = /^(help|menu|options|commands|help me)[?.! ]*$/i.test(turn.userText.trim());
+        if (d.reply && !explicitMenu) {
+          await deps.reply(id, d.reply, fallbackButtons(facts));
+          return d.reply;
+        }
         await flows.showHelp(id, 'hub');
         return '[showed the help menu]';
+      }
       case 'support': {
         const text = SUPPORT_REPLY(facts.supportLocal);
         await deps.reply(id, text, [[supportButton(facts)]]);

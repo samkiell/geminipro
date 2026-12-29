@@ -1,16 +1,16 @@
-import { sql } from 'drizzle-orm';
-import { eq } from 'drizzle-orm';
+import { desc, eq, sql } from 'drizzle-orm';
 import type { Bot, Context } from 'grammy';
 import type { BrainResult } from '../agent/brain.js';
 import { detectLang, noteLanguage, type Lang } from '../agent/buyer.js';
 import { createPicker } from '../agent/fallback.js';
 import { fastPath } from '../agent/fastpath.js';
-import { saveTurn } from '../agent/history.js';
+import { loadHistory, saveTurn } from '../agent/history.js';
+import { conversationAnswer, conversationStateLine } from '../agent/conversation.js';
 import type { HelpPage } from '../content/help.js';
 import type { Db } from '../db/client.js';
-import { users } from '../db/schema.js';
+import { orders, users } from '../db/schema.js';
 import type { Notify } from '../services/notifier.js';
-import { findOwnOrder, UNPAID_OPEN } from '../services/orders.js';
+import { findOwnOrder, getOrderDraft, UNPAID_OPEN } from '../services/orders.js';
 import { priceFor, type PricingConfig } from '../services/pricing.js';
 import { attributeReferral, parseRefPayload } from '../services/referrals.js';
 import type { Proof } from '../services/proof.js';
@@ -34,7 +34,7 @@ export interface BotDeps {
   pricing: PricingConfig;
   catalogue?: CatalogueProduct[];
   /** One model decision per message (agent/brain.ts). */
-  brain: { decide: (telegramId: number, userText: string) => Promise<BrainResult & { cached?: boolean }> };
+  brain: { decide: (telegramId: number, userText: string, state?: string) => Promise<BrainResult & { cached?: boolean }> };
   proof: Pick<Proof, 'send'>;
   saveLead: (telegramId: number, username: string | undefined, summary: string) => Promise<'saved' | 'limited'>;
   /** Counts free answers and scripted fallbacks (agent/usage.ts). */
@@ -315,17 +315,43 @@ export function registerBot(bot: Bot, deps: BotDeps): void {
     const lang = detectLang(userText) ?? (await storedLang(db, telegramId));
     const turn = { telegramId, username, userText, lang };
 
+    // Current draft/order + recent turns make follow-ups conversational instead of menu-like.
+    const [draft, latestOrders, history] = await Promise.all([
+      getOrderDraft(db, telegramId),
+      db.select().from(orders).where(eq(orders.telegramId, telegramId)).orderBy(desc(orders.createdAt)).limit(1),
+      loadHistory(db, telegramId, 8),
+    ]);
+    const latestOrder = latestOrders[0] ?? null;
+    const state = draft || latestOrder || history.length ? conversationStateLine({ draft: draft ?? null, latestOrder, history }) : undefined;
+    const direct = conversationAnswer(userText, {
+      facts: deps.facts,
+      catalogue: deps.catalogue,
+      draft: draft ?? null,
+      latestOrder,
+      history,
+    });
+
+    const fast = direct ? undefined : fastPath(userText, lang, pickFor(telegramId));
     let saved: string;
-    const fast = fastPath(userText, lang, pickFor(telegramId));
-    if (fast) {
+    if (direct) {
+      deps.usage?.free();
+      await reply(telegramId, direct.text, direct.keyboard);
+      if (direct.notifySupport) {
+        deps.notify?.({
+          level: 'warning',
+          title: 'buyer needs support',
+          body: `${username ? `@${username}` : `Telegram user ${telegramId}`}: ${userText.slice(0, 300)}`,
+        });
+      }
+      saved = direct.text;
+    } else if (fast) {
       deps.usage?.free();
       saved = await responder.act(turn, fast);
     } else {
-      // Typing first, so the buyer sees the bot at work while the model thinks.
       await ctx.replyWithChatAction('typing').catch(() => {});
       let result: BrainResult | undefined;
       try {
-        result = await deps.brain.decide(telegramId, userText);
+        result = await deps.brain.decide(telegramId, userText, state);
       } catch (err) {
         logger.error({ err, telegramId }, 'model turn crashed; answering with a scripted reply');
       }

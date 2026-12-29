@@ -26,16 +26,16 @@ describe('scripted fallback understands what buyers want', () => {
   it('opens the right help page', () => {
     expect(turn('how do i activate it')).toEqual({ kind: 'help', page: 'activate' });
     expect(turn('i already have google one, what happens')).toEqual({ kind: 'help', page: 'plan' });
-    expect(turn('can i get a refund if it expired')).toEqual({ kind: 'help', page: 'policy' });
-    expect(turn('what do i get with it')).toEqual({ kind: 'help', page: 'get' });
-    expect(turn('how does it work')).toEqual({ kind: 'help', page: 'how' });
+    expect(turn('can i get a refund if it expired')).toMatchObject({ kind: 'reply', text: expect.stringContaining('no refund') });
+    expect(turn('what do i get with it')).toMatchObject({ kind: 'reply', text: expect.stringContaining('tokens directly') });
+    expect(turn('how does it work')).toMatchObject({ kind: 'reply', text: expect.stringContaining('invite/referral') });
     expect(turn('is the offer still available')).toEqual({ kind: 'help', page: 'offer' });
     expect(turn('menu')).toEqual({ kind: 'help', page: 'hub' });
   });
 
   it('answers price, legit, who made you, support and cancel', () => {
     const price = turn('how much');
-    expect(price).toMatchObject({ kind: 'reply', text: expect.stringContaining('buff to your own account: 1B ₦500') });
+    expect(price).toMatchObject({ kind: 'reply', text: expect.stringContaining('buff 1B ₦500') });
     expect(turn('how much for 30b')).toMatchObject({ kind: 'reply', text: expect.stringContaining('3B ₦1,200') });
     expect(turn('wetin be the price', pcm)).toMatchObject({ text: expect.stringContaining('3B ₦1,200') });
     expect(turn('is this legit?')).toEqual({ kind: 'proof' });

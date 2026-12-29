@@ -74,11 +74,11 @@ export function createBrain(deps: BrainDeps) {
     /** False when no model could take a call now: answer with a scripted reply straight away. */
     available: () => deps.pool.available,
 
-    async decide(telegramId: number, userText: string): Promise<BrainResult & { cached?: boolean }> {
+    async decide(telegramId: number, userText: string, state?: string): Promise<BrainResult & { cached?: boolean }> {
       // Self-contained questions only: "yes" or "3" mean something different in every chat.
       const key = normalize(userText);
       const cacheable = key.split(' ').length >= 3;
-      const hit = cacheable ? cache.get(key) : undefined;
+      const hit = cacheable && !state ? cache.get(key) : undefined;
       if (hit) return { ok: true, decision: hit, model: 'cache', latencyMs: 0, cached: true };
 
       if (!allow(telegramId)) return { ok: false, failure: 'limited' };
@@ -91,13 +91,13 @@ export function createBrain(deps: BrainDeps) {
         deps.availability().catch((): Availability => ({ canSell: false, maxQuantity: 0, reason: 'stock unknown' })),
       ]);
       const result = await decide(deps.pool, {
-        context: contextBlock(deps.facts, { offerText, availability, buyer: memory.line }),
+        context: contextBlock(deps.facts, { offerText, availability, buyer: memory.line, state }),
         history,
         userText,
       });
       // Never cache a reply that names the buyer.
       const name = memory.firstName?.toLowerCase();
-      if (result.ok && cacheable && GENERIC.has(result.decision.intent) && !(name && result.decision.reply.includes(name))) {
+      if (result.ok && cacheable && !state && GENERIC.has(result.decision.intent) && !(name && result.decision.reply.includes(name))) {
         cache.set(key, result.decision);
       }
       return result;
