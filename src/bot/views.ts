@@ -1,4 +1,4 @@
-import { HELP_HUB_TEXT, HELP_TOPICS, helpPage, type HelpContext, type HelpPage } from '../content/help.js';
+import { HELP_HUB_TEXT, HELP_TOPICS, INVITE_CODE_HELP_TEXT, helpPage, type HelpContext, type HelpPage } from '../content/help.js';
 import type { Order } from '../db/schema.js';
 import type { CatalogueProduct } from '../catalogue.js';
 import { escapeHtml, packBlocks, type Button, type Keyboard, type OutMessage } from './telegram.js';
@@ -58,6 +58,8 @@ export const cb = {
   activateNo: (itemId: string) => `v:n:${itemId}`,
   // Channel gate: after joining, buyer taps to recheck.
   gateJoined: 'gj',
+  inviteCodeHelp: 'ch',
+  inviteCodeBack: 'cbk',
 };
 
 export function supportUrl(intl: string, orderNo?: string): string {
@@ -144,6 +146,7 @@ export function draftCard({ totalNgn, product, products: allProducts = [], invit
   const products = allProducts.filter((p) => p.enabled && p.kind === 'buff-invite');
   const keyboard: Keyboard = [
     ...products.map((p) => [{ text: `${p.key === product?.key ? '✅ ' : ''}${p.shortLabel} · ${naira(p.priceNgn)}`, data: cb.draftQty(p.key) }]),
+    [{ text: 'where do i get the code?', data: cb.inviteCodeHelp }],
     [{ text: `${inviteCode ? 'continue to pay' : 'continue'} · ${naira(totalNgn)}`, data: cb.continuePay() }],
     [{ text: 'cancel', data: cb.cancelDraft }],
   ];
@@ -614,3 +617,11 @@ export function activationHelpReply(order: Pick<Order, 'orderNo'>, facts: UiFact
 }
 
 export const STALE_BUTTON = 'this button has expired';
+
+
+export function inviteCodeHelpCard(): OutMessage {
+  return {
+    text: INVITE_CODE_HELP_TEXT,
+    keyboard: [[{ text: '‹ back to send code', data: cb.inviteCodeBack }]],
+  };
+}

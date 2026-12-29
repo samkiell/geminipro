@@ -206,6 +206,16 @@ export function registerBot(bot: Bot, deps: BotDeps): void {
         await port.answer(queryId);
         return;
       }
+      case 'ch': {
+        if (!messageId || !(await flows.showInviteCodeHelp(telegramId, messageId))) return stale();
+        await port.answer(queryId);
+        return;
+      }
+      case 'cbk': {
+        if (!messageId || !(await flows.backToDraft(telegramId, messageId))) return stale();
+        await port.answer(queryId);
+        return;
+      }
       case 'cd': {
         if (!messageId) return stale();
         await port.answer(queryId, 'cancelled');

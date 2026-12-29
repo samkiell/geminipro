@@ -239,8 +239,9 @@ describe('reconciler', () => {
     await due.reconciler.runOrders();
     const summaries = sent();
     expect(summaries).toHaveLength(1);
-    expect(summaries[0]?.body).toContain('since 26 oct, 2:00pm wat\n1 order · 1 link · ₦3,500\n\nsales');
-    expect(summaries[0]?.body).toContain('sales\ntoday: 1 order · 1 link · ₦3,500\nall time: 1 order · 1 link · ₦3,500\n\nright now');
+    expect(summaries[0]?.body).toContain('since 26 oct, 2:00pm wat\n1 order · 1 link · ₦3,500\n\nusers');
+    expect(summaries[0]?.body).toContain('funnel all time\nopened: 1');
+    expect(summaries[0]?.body).toContain('sales\ntoday: 1 order · 1 link · ₦3,500\nall time: 1 order · 1 link · ₦3,500\n\nreseller');
     expect(summaries[0]?.body).toContain('reseller\nbalance: $');
     expect(summaries[0]?.body).toContain('ai today\nmodel calls: 0');
 

@@ -48,6 +48,7 @@ import {
   helpHub,
   helpView,
   historyList,
+  inviteCodeHelpCard,
   inviteView,
   linkLabel,
   linksMessages,
@@ -438,6 +439,34 @@ export function createFlows(deps: FlowDeps) {
     return true;
   }
 
+
+  /** Guide from the draft card, edited in place so the selected buff draft is untouched. */
+  async function showInviteCodeHelp(telegramId: number, messageId: number): Promise<boolean> {
+    const draft = await getOrderDraft(db, telegramId);
+    if (!draft || draft.messageId !== messageId) return false;
+    await port.edit(telegramId, messageId, inviteCodeHelpCard());
+    return true;
+  }
+
+  /** Back from the guide to the same draft card, preserving product and any saved invite code. */
+  async function backToDraft(telegramId: number, messageId: number): Promise<boolean> {
+    const draft = await getOrderDraft(db, telegramId);
+    if (!draft || draft.messageId !== messageId) return false;
+    const product = selected(draft.productKey);
+    const price = priceFor(1, deps.pricing, product.priceNgn);
+    await port.edit(telegramId, messageId, draftCard({
+      quantity: 1,
+      product,
+      products,
+      unitPriceNgn: product.priceNgn,
+      totalNgn: price.totalNgn,
+      maxQuantity: 1,
+      inviteCode: draft.inviteCode,
+      facts,
+    }));
+    return true;
+  }
+
   /** The draft card cancel button. */
   async function cancelDraft(telegramId: number, messageId: number): Promise<void> {
     await deleteOrderDraft(db, telegramId);
@@ -811,6 +840,8 @@ export function createFlows(deps: FlowDeps) {
     handleInviteCode,
     showCatalogue,
     changeDraftQuantity,
+    showInviteCodeHelp,
+    backToDraft,
     cancelDraft,
     continueDraft,
     recheckGate,

@@ -166,7 +166,7 @@ export function createReconciler(deps: ReconcilerDeps) {
       // keep the placeholder
     }
     const blocks = [{ title: `since ${watDateTime(lastAt)}`, lines: [totalsLine(recent)] }, ...statsBlocks(s, refs, linkPriceCents)];
-    blocks.splice(3, 0, { title: 'reseller', lines: reseller });
+    blocks.splice(blocks.findIndex((b) => b.title === 'sales') + 1, 0, { title: 'reseller', lines: reseller });
     blocks.push({
       title: 'ai today',
       lines: [`model calls: ${ai.calls} (${ai.rateLimited} rate limited)`, `answered free: ${ai.free}`, `scripted fallbacks: ${ai.fallbacks}`],

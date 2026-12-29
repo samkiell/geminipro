@@ -67,7 +67,7 @@ describe('buff catalogue and product cards', () => {
     const product = DEFAULT_CATALOGUE[0]!;
     const before = draftCard({ quantity: 1, product, products: DEFAULT_CATALOGUE, unitPriceNgn: 500, totalNgn: 500, maxQuantity: 1, offerText: 'offer ending soon', facts });
     expect(before.text).toBe('buff 1B · ₦500\ntokens added to your own Muse account.\nsend your 6-character invite code, then tap continue.');
-    expect(before.keyboard?.flat().map((b) => b.text)).toEqual(['✅ buff 1B · ₦500', 'buff 2B · ₦900', 'buff 3B · ₦1,200', 'continue · ₦500', 'cancel']);
+    expect(before.keyboard?.flat().map((b) => b.text)).toEqual(['✅ buff 1B · ₦500', 'buff 2B · ₦900', 'buff 3B · ₦1,200', 'where do i get the code?', 'continue · ₦500', 'cancel']);
     const after = draftCard({ quantity: 1, product, products: DEFAULT_CATALOGUE, unitPriceNgn: 500, totalNgn: 500, maxQuantity: 1, inviteCode: 'ABC123', facts });
     expect(after.text).toContain('invite code ABC123 saved ✅');
     expect(after.keyboard?.flat().map((b) => b.text)).toContain('continue to pay · ₦500');
@@ -366,7 +366,7 @@ describe('help, start, support, reminder', () => {
   it('the setup guide covers TunnelBear Mexico and returning for buff', () => {
     const setup = helpView('setup', facts, DEFAULT_OFFER_TEXT);
     expect(setup.text).toContain('download TunnelBear and connect to Mexico');
-    expect(setup.text).toContain('create your Muse account');
+    expect(setup.text).toContain('keep it on, go to muse.ai, tap join / log in and create your Muse account');
     expect(setup.text).toContain('6-character Muse invite code');
     expect(setup.text).toContain('come back here, choose a buff');
     expect(setup.keyboard?.flat().map((b) => b.text)).toContain('choose bundle');

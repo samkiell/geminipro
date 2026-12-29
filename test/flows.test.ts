@@ -94,7 +94,24 @@ describe('buying and draft cart', () => {
 
     expect(tg.sent).toHaveLength(1); // One response rule: only the draft card
     expect(tg.sent[0]?.text).toBe('buff 2B · ₦900\ntokens added to your own Muse account.\nsend your 6-character invite code, then tap continue.');
-    expect(tg.buttons(tg.sent[0]?.id).map((b) => b.text)).toEqual(['buff 1B · ₦500','✅ buff 2B · ₦900','buff 3B · ₦1,200','continue · ₦900', 'cancel']);
+    expect(tg.buttons(tg.sent[0]?.id).map((b) => b.text)).toEqual(['buff 1B · ₦500','✅ buff 2B · ₦900','buff 3B · ₦1,200','where do i get the code?', 'continue · ₦900', 'cancel']);
+  });
+
+  it('invite code help preserves the selected buff and returns to send code', async () => {
+    const f = flows();
+    await f.startBuy(BUYER, 'buff-2b');
+    const draftMsgId = tg.sent[0]?.id ?? 0;
+    expect(tg.buttons(draftMsgId)).toContainEqual({ text: 'where do i get the code?', data: 'ch' });
+    expect(await f.showInviteCodeHelp(BUYER, draftMsgId)).toBe(true);
+    expect(tg.get(draftMsgId)?.text).toContain('invite/referral section');
+    expect(tg.get(draftMsgId)?.text).toContain('TunnelBear and connect to Mexico');
+    expect(tg.get(draftMsgId)?.text).toContain('go to muse.ai, tap join / log in');
+    expect(tg.buttons(draftMsgId)).toEqual([{ text: '‹ back to send code', data: 'cbk' }]);
+    expect(await f.backToDraft(BUYER, draftMsgId)).toBe(true);
+    expect(tg.get(draftMsgId)?.text).toContain('buff 2B · ₦900');
+    expect(tg.get(draftMsgId)?.text).toContain('send your 6-character invite code');
+    const draft = await testDb.db.select().from(orderDrafts).where(eq(orderDrafts.telegramId, BUYER));
+    expect(draft[0]).toMatchObject({ productKey: 'buff-2b', messageId: draftMsgId });
   });
 
   it('tapping + five times edits the same message and consumes zero order numbers until continue', async () => {
