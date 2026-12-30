@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 
-const MUSIC_SRC = process.env.NEXT_PUBLIC_MUSIC_URL || '/music/drift-phonk.mp3';
+const MUSIC_SRC = process.env.NEXT_PUBLIC_MUSIC_URL;
 const TARGET_VOLUME = 0.18;
 
 export default function Music() {
@@ -49,12 +49,14 @@ export default function Music() {
     };
   }, []);
 
+  if (!MUSIC_SRC) return null;
+
   return (
     <>
       <audio ref={ref} loop preload="none" src={MUSIC_SRC} />
       <button
         className="pill"
-        aria-label={on ? 'Mute drift phonk music' : 'Play drift phonk music'}
+        aria-label={on ? 'Mute music' : 'Play music'}
         onClick={() => {
           if (!ref.current) return;
           if (on) {
