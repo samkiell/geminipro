@@ -1,0 +1,2 @@
+export const metadata={title:'setup Muse',description:'Muse account setup TunnelBear Mexico'};
+export default function P(){return<><h1>setup Muse</h1><ol className='muted'><li>download TunnelBear, connect Mexico</li><li>keep VPN on, go muse.ai, join/log in</li><li>create Muse account</li><li>copy 6-character invite code from invite/referral section</li><li>return samkiel subs, choose buff, send code, pay</li></ol></>}

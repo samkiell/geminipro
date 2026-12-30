@@ -1,0 +1,2 @@
+export const metadata={title:'privacy',description:'Privacy'};
+export default function P(){return<><h1>privacy</h1><p className='muted'>email, username, orders, invite code for delivery, hashed IP/device abuse signals retained 90 days, full analytics with opt-out, no sale of data.</p></>}

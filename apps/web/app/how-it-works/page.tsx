@@ -1,0 +1,2 @@
+export const metadata={title:'how it works',description:'How samkiel subs works'};
+export default function P(){return<><h1>how it works</h1><ol className='muted'><li>choose buff</li><li>send 6-character invite code</li><li>pay Bachs or Subs</li><li>funding your account</li><li>done, token reflected</li></ol></>}

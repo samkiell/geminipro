@@ -1,0 +1,1 @@
+export default function robots(){return{rules:{userAgent:'*',allow:'/',disallow:['/lighthouse','/dashboard','/login','/register','/api/']},sitemap:'https://samkielsubs.cv/sitemap.xml'}}

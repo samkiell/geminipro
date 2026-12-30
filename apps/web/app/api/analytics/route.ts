@@ -1,0 +1,1 @@
+import{hash}from'@/lib/server';export async function POST(req:Request){const b=await req.json().catch(()=>({}));return Response.json({ok:true,event:b.event||'page_view',ipHash:hash(req.headers.get('x-forwarded-for')||'')})}

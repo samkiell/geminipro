@@ -1,0 +1,2 @@
+export const metadata={title:'about',description:'About samkiel subs'};
+export default function P(){return<><h1>about</h1><p className='muted'>samkiel subs by samkiel. cheap subs, honest status, support Telegram.</p></>}

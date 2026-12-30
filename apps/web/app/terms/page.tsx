@@ -1,0 +1,2 @@
+export const metadata={title:'terms',description:'Terms'};
+export default function P(){return<><h1>terms</h1><p className='muted'>prices server confirmed. Subs referral only, 60 day expiry, no cash out. abuse can freeze credit with reason and appeal.</p></>}

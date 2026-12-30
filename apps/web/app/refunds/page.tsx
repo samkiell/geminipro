@@ -1,0 +1,2 @@
+export const metadata={title:'refunds',description:'Refunds'};
+export default function P(){return<><h1>refunds</h1><p className='muted'>failed delivery refund/manual fulfil. wrong invite code buyer error support review. delivered buff no refund.</p></>}

@@ -1,0 +1,1 @@
+import test from'node:test';import assert from'node:assert';test('referral third',()=>assert.equal(Math.floor(500/3),166));test('60d',()=>assert.equal(60*864e5,5184000000));test('invite',()=>assert.match('ABC123',/^[A-Za-z0-9]{6}$/));

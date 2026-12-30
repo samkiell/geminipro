@@ -1,0 +1,1 @@
+export async function POST(){if(!process.env.BACHS_WEBHOOK_SECRET)return Response.json({error:'webhook secret missing'},{status:503});return Response.json({ok:true,note:'verify signature + idempotent fulfil in DB migration phase'})}

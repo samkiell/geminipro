@@ -1,0 +1,1 @@
+import{NextResponse}from'next/server';export async function GET(req:Request,{params}:{params:Promise<{username:string}>}){const{username}=await params;const r=NextResponse.redirect(new URL('/register?ref='+encodeURIComponent(username),req.url));r.cookies.set('ref',username,{httpOnly:true,maxAge:2592000,sameSite:'lax'});return r}
