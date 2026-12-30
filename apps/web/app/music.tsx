@@ -55,8 +55,10 @@ export default function Music() {
     <>
       <audio ref={ref} loop preload="none" src={MUSIC_SRC} />
       <button
-        className="pill"
+        className={`music-wave${on ? ' on' : ''}`}
         aria-label={on ? 'Mute music' : 'Play music'}
+        aria-pressed={on}
+        title={on ? 'Mute music' : 'Play music'}
         onClick={() => {
           if (!ref.current) return;
           if (on) {
@@ -68,7 +70,7 @@ export default function Music() {
           }
         }}
       >
-        {on ? 'music on · mute' : 'music off · play'}
+        <span aria-hidden="true"><i /><i /><i /><i /><i /></span>
       </button>
     </>
   );
